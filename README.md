@@ -22,11 +22,21 @@ pip install -e '.[dev]'
 orb demo
 ```
 
-With real data (Databento `ohlcv-1m` CSV, including the `symbol` column):
+## Test it on real trading days
+
+Prices come from [Alpaca](https://alpaca.markets), whose free plan includes one-minute history
+back to 2016. QQQ tracks the same Nasdaq index as the MNQ future, so it's a free stand-in.
+
+Set your **paper** keys in the terminal. Never put them in a file you commit.
 
 ```bash
-orb test data/mnq.csv
+export APCA_API_KEY_ID=your-paper-key
+export APCA_API_SECRET_KEY=your-paper-secret
+orb fetch QQQ
+orb test data/QQQ.csv.gz --contract QQQ
 ```
+
+Real futures data works too: pass a Databento `ohlcv-1m` CSV that includes the `symbol` column.
 
 ## The strategy
 
@@ -61,7 +71,7 @@ target. Firms change their rules, so check [Topstep's page](https://help.topstep
 
 - No real-data result has been published here yet.
 - It doesn't place orders. It is a research tool, not financial advice.
-- Fees default to $0.75 per contract per side, which is an assumption.
+- Futures fees default to $0.75 per contract per side, which is an assumption. Shares default to no fee and 1 cent of slippage.
 - One-minute bars hide the exact order of prices within each minute.
 - Challenge attempts start on every trading day, so they overlap and aren't independent.
 
@@ -70,7 +80,7 @@ target. Firms change their rules, so check [Topstep's page](https://help.topstep
 | File | Job |
 |---|---|
 | `market.py` | Contracts, bars and market hours |
-| `data.py` | Loads and checks data |
+| `data.py`, `alpaca.py` | Downloads, loads and checks data |
 | `strategy.py` | Entry rules and position size |
 | `backtest.py` | Simulates trades and measures results |
 | `challenge.py` | Applies the prop firm rules |

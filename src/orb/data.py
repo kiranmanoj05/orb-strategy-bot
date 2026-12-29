@@ -37,20 +37,22 @@ def _ticks(text: str, contract: Contract) -> int:
     if price > 10_000_000:  # Databento's raw format stores prices multiplied by 1e9
         price /= 1e9
     ticks = round(price / contract.tick_size)
-    if ticks <= 0 or abs(ticks * contract.tick_size - price) > 1e-6:
+    # Stocks can trade at fractions of a cent, so round them. Futures never can.
+    if ticks <= 0 or (not contract.is_stock and abs(ticks * contract.tick_size - price) > 1e-6):
         raise ValueError(f"{text} is not a valid {contract.root} price")
     return ticks
 
 
 def load_csv(path: str | Path, contract: Contract) -> Dataset:
-    """Load Databento-style ohlcv-1m CSV (plain or .gz).
+    """Load one-minute CSV (plain or .gz) from `orb fetch` or Databento ohlcv-1m.
 
     Needs ts_event, open, high, low, close, volume and symbol columns. Files may
     hold several expiries: each day trades the one with the most volume on the
     PREVIOUS day, so contract changeovers never use information from the future.
     """
     path = Path(path)
-    outright = re.compile(rf"^{contract.root}([FGHJKMNQUVXZ]\d{{1,2}}|\.[cvn]\.0)$")
+    expiry = "" if contract.is_stock else r"([FGHJKMNQUVXZ]\d{1,2}|\.[cvn]\.0)"
+    outright = re.compile(rf"^{contract.root}{expiry}$")
     books: dict[date, dict[str, dict[int, Bar]]] = defaultdict(lambda: defaultdict(dict))
     with (gzip.open if path.suffix == ".gz" else open)(path, "rt", newline="") as handle:
         reader = csv.DictReader(handle)
