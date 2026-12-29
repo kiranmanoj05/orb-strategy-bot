@@ -2,9 +2,9 @@
 
 **Would this trading bot pass a prop firm challenge, or just get lucky?**
 
-This project replays an opening range breakout (ORB) strategy on Nasdaq and S&P 500
-futures, one minute at a time. It takes off realistic costs, then runs the results through
-prop firm challenge rules.
+This project tests an opening range breakout (ORB) strategy on the Nasdaq and S&P 500, one
+minute at a time. It takes off realistic costs, runs the results through prop firm challenge
+rules, trains a model to pick the trades, and can paper trade the result on Alpaca.
 
 ![Demo results sheet](docs/demo-results.svg)
 
@@ -63,6 +63,27 @@ It compares boosted trees with a linear model, and is only ever scored on days i
 With a planted pattern it beats the simple rules. On random prices it says *"The model has no
 proven edge. Don't trade it."* See the [research notes](docs/research.md) for why it's built this way.
 
+## Paper trading
+
+This trades QQQ or SPY live with **fake money** on an Alpaca paper account. The code contains no
+real-money address. Start it before 09:30 New York time, and leave the window open and the
+computer awake until it says the day is finished.
+
+```bash
+orb paper QQQ --dry-run                           # watch only, send nothing
+orb paper QQQ                                     # trade the fixed rule
+orb ml data/QQQ.csv.gz --contract QQQ --save results/model.joblib
+orb paper QQQ --model results/model.joblib        # let the model decide
+```
+
+- Every entry carries a stop and a target held by Alpaca.
+- It asks Alpaca what exists before each step, so a crash or lost connection can't cause a second entry. Run the same command to carry on.
+- It closes the trade five minutes before the market shuts, and keeps trying through outages.
+- Everything it does is saved in `results/paper-QQQ.jsonl`.
+
+Use a paper account just for this bot. The free live feed covers one exchange, so live signals can
+differ slightly from the backtest, which uses prices from all of them.
+
 ## Why the results can be trusted
 
 - **No peeking ahead.** Entries use the next bar's open. A test cuts off the future and checks the signal stays the same.
@@ -86,7 +107,8 @@ target. Firms change their rules, so check [Topstep's page](https://help.topstep
 ## Limits
 
 - No real-data result has been published here yet.
-- It doesn't place orders. It is a research tool, not financial advice.
+- It can't trade futures or connect to a prop firm yet. Paper trading uses QQQ or SPY shares.
+- This is a research project, not financial advice.
 - Futures fees default to $0.75 per contract per side, which is an assumption. Shares default to no fee and 1 cent of slippage.
 - One-minute bars hide the exact order of prices within each minute.
 - Challenge attempts start on every trading day, so they overlap and aren't independent.
@@ -101,4 +123,5 @@ target. Firms change their rules, so check [Topstep's page](https://help.topstep
 | `backtest.py` | Simulates trades and measures results |
 | `features.py`, `model.py` | What the model sees, how it learns and how it is tested |
 | `challenge.py` | Applies the prop firm rules |
+| `paper.py` | Trades a day on an Alpaca paper account |
 | `report.py`, `cli.py` | Results sheet and commands |
