@@ -115,20 +115,29 @@ def load_csv(path: str | Path, contract: Contract) -> Dataset:
     return Dataset(path.name, tuple(days), tuple(skipped))
 
 
-def synthetic(count: int = 500, seed: int = 7) -> Dataset:
-    """Pure coin-flip prices. Nothing can have an edge here, which is the point."""
+def synthetic(count: int = 500, seed: int = 7, planted_edge: bool = False) -> Dataset:
+    """Pure coin-flip prices. Nothing can have an edge here, which is the point.
+
+    With planted_edge, busy mornings (high opening volume) keep going the way
+    they started and quiet ones reverse, so a model has something real to find.
+    """
     rng = random.Random(seed)
     days, current, price = [], date(2024, 1, 2), 80_000
     while len(days) < count:
         hours = session(current)
         if hours:
-            bars = []
+            bars, start = [], price
+            busy = planted_edge and rng.random() < 0.3
+            drift = 0
             for minute in range(hours[1]):
+                if planted_edge and minute == 15:
+                    drift = (1 if price > start else -1) * (1 if busy else -1)
                 path = [price]
                 for _ in range(12):
                     path.append(path[-1] + rng.choice((-10, -6, -3, 3, 6, 10)))
-                bars.append(Bar(minute, path[0], max(path), min(path), path[-1], 1000))
+                path[-1] += drift
+                bars.append(Bar(minute, path[0], max(path), min(path), path[-1], 2500 if busy else 1000))
                 price = path[-1]
             days.append(Day(current, "SYNTHETIC", tuple(bars), hours[1]))
         current += timedelta(days=1)
-    return Dataset("invented random prices", tuple(days), (), synthetic=True)
+    return Dataset("invented prices with a planted edge" if planted_edge else "invented random prices", tuple(days), (), synthetic=True)

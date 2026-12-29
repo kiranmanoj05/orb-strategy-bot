@@ -1,4 +1,4 @@
-"""Command line: `orb demo`, `orb fetch QQQ` or `orb test data/QQQ.csv.gz`."""
+"""Command line: `orb demo`, `orb fetch QQQ`, `orb test FILE` or `orb ml FILE`."""
 
 import argparse
 from dataclasses import replace
@@ -10,6 +10,7 @@ from orb.backtest import backtest, summarise
 from orb.challenge import run_challenges
 from orb.data import Dataset, load_csv, synthetic
 from orb.market import CONTRACTS
+from orb.model import daily_edge, describe, walk_forward
 from orb.report import money, render, verdict
 from orb.strategy import Settings
 
@@ -30,6 +31,13 @@ def _parser() -> argparse.ArgumentParser:
     test.add_argument("csv", type=Path, help="CSV from `orb fetch`, or Databento ohlcv-1m")
     test.add_argument("--final", action="store_true",
                       help="score the held-back recent months; do this once, when your settings are fixed")
+    ml = commands.add_parser("ml", help="train the model and compare it with the fixed rule on unseen days")
+    ml.add_argument("csv", type=Path, nargs="?", help="CSV from `orb fetch`; leave out with --demo")
+    ml.add_argument("--demo", choices=("edge", "random"), help="invented prices with, or without, something to learn")
+    ml.add_argument("--final", action="store_true", help="score only the held-back recent days; do this once")
+    ml.add_argument("--contract", choices=CONTRACTS, default="MNQ")
+    ml.add_argument("--risk", type=float, default=Settings().risk_dollars, help="dollars risked per trade")
+    ml.add_argument("--output", type=Path, default=Path("results/ml-results.svg"))
     defaults = Settings()
     for command in (demo, test):
         command.add_argument("--contract", choices=CONTRACTS, default="MNQ")
@@ -95,6 +103,56 @@ def _run(args) -> None:
     print(f"\n  Results sheet: {args.output}\n")
 
 
+def _run_ml(args) -> None:
+    if bool(args.csv) == bool(args.demo):
+        raise ValueError("give either a CSV file or --demo")
+    if args.output.suffix != ".svg":
+        raise ValueError("--output must end in .svg")
+    contract = CONTRACTS[args.contract]
+    data = load_csv(args.csv, contract) if args.csv else synthetic(900, planted_edge=args.demo == "edge")
+    base = Settings(risk_dollars=args.risk, fee_per_side=contract.fee)
+    split = int(len(data.days) * (1 - HOLDOUT_SHARE))
+    # Held-back days are not even loaded into the model until --final.
+    days = data.days if args.final else data.days[:split]
+    print(f"\n  Training on {contract.root}: {data.label}. This can take a few minutes on ten years of data.", flush=True)
+    walk = walk_forward(days, contract, base)
+    if args.final:
+        walk = walk.after(split)
+    rows = (("Fixed rule", walk.fixed), ("Tuned, no model", walk.tuned), ("Model", walk.model))
+    print(f"  Unseen days: {walk.model[0].date} to {walk.model[-1].date} ({len(walk.model)} days)\n")
+    print(f"  {'':17}{'Net profit':>12}{'Trades':>8}{'Average':>10}{'Worst drop':>12}{'Challenge':>11}")
+    for name, results in rows:
+        s, rate = summarise(results), run_challenges(results).pass_rate
+        print(f"  {name:17}{money(s.net):>12}{s.trades:>8}{money(s.expectancy, 2):>10}{money(s.drawdown):>12}"
+              f"{'n/a' if rate is None else f'{rate:.0%}':>11}")
+    stats = summarise(walk.model)
+    print()
+    lows = []
+    for name, other in rows[:2]:
+        gain, low, high = daily_edge(walk.model, other)
+        lows.append(low)
+        print(f"  Model against {name.lower() + ':':18}{money(gain, 2)} a day (95% range {money(low, 2)} to {money(high, 2)})")
+    print("  Settings the model chose:")
+    for line in describe(walk.choices):
+        print(f"    {line}")
+    if stats.trades < 100:
+        answer = "Not enough trades to judge"
+    elif stats.low <= 0:
+        answer = "The model has no proven edge. Don't trade it."
+    elif min(lows) <= 0:
+        answer = "Profitable here, but not clearly better than simple rules"
+    else:
+        answer = "The model beat the simple rules on unseen days"
+    print(f"\n  Verdict: {answer}")
+    if data.synthetic:
+        print("  These prices are invented. This only checks that the software works.")
+    subtitle = f"{contract.root}  |  {walk.model[0].date} to {walk.model[-1].date}  |  {len(walk.model)} unseen days"
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(render("ORB bot with trained model", subtitle, walk.model, stats, None,
+                                  run_challenges(walk.model), data.synthetic, answer))
+    print(f"\n  Results sheet: {args.output}\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -104,6 +162,8 @@ def main(argv: list[str] | None = None) -> int:
             count = download(Alpaca.from_environment(), args.symbol, args.start, args.end, output)
             print(f"\n  Saved {count:,} minutes to {output}")
             print(f"  Next: orb test {output} --contract {args.symbol}\n")
+        elif args.command == "ml":
+            _run_ml(args)
         else:
             _run(args)
     except (ValueError, OSError) as error:

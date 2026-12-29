@@ -33,24 +33,36 @@ class Signal(NamedTuple):
     stop: int
 
 
-def find_signal(day: Day, settings: Settings) -> Signal | None:
-    """First one-minute close outside the range. Reads bars strictly in order."""
+def find_signals(day: Day, settings: Settings) -> list[Signal]:
+    """First close above the range and first close below it, in time order.
+
+    The fixed rule trades whichever comes first. The model may turn that one
+    down and wait for the other side.
+    """
+    found: list[Signal] = []
     opening = [b for b in day.bars if b.minute < settings.range_minutes]
     high, low = max(b.high for b in opening), min(b.low for b in opening)
     for bar in day.bars:
         if bar.minute < settings.range_minutes:
             continue
         if bar.minute + 1 >= settings.cutoff_minute:
-            return None
+            break
         side = 1 if bar.close > high else -1 if bar.close < low else 0
-        if not side or (settings.direction != "both" and side != (1 if settings.direction == "long" else -1)):
+        if not side or any(s.side == side for s in found) or (settings.direction != "both" and side != (1 if settings.direction == "long" else -1)):
             continue
         if settings.stop == "opposite":
             stop = low if side > 0 else high
         else:  # round to a whole tick, away from the entry
             stop = (high + low) // 2 if side > 0 else -(-(high + low) // 2)
-        return Signal(bar.minute, side, stop)
-    return None
+        found.append(Signal(bar.minute, side, stop))
+        if len(found) == 2:
+            break
+    return found
+
+
+def find_signal(day: Day, settings: Settings) -> Signal | None:
+    signals = find_signals(day, settings)
+    return signals[0] if signals else None
 
 
 def position_size(entry: int, stop: int, contract: Contract, settings: Settings) -> int:
