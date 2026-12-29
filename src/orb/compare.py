@@ -1,5 +1,9 @@
 """Compare several kinds of model, each at several levels of pickiness.
 
+Models predict a trade's result after costs, in units of risk (R), not win or
+lose: ORB profit comes from a few big winners, so a high win rate can still
+lose money.
+
 Every score comes from a model trained only on earlier days. The "auto picker"
 then chooses a version using only results that were already known at the time.
 Trying many versions always produces a lucky winner, so `luck_check` asks how
@@ -13,7 +17,8 @@ from itertools import product
 from typing import NamedTuple
 
 import numpy as np
-from sklearn.ensemble import BaggingRegressor, ExtraTreesRegressor, RandomForestRegressor
+from sklearn.ensemble import BaggingRegressor, ExtraTreesRegressor, HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.linear_model import RidgeCV
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
@@ -21,10 +26,10 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
 from threadpoolctl import threadpool_limits
 
-from orb.backtest import DayResult
+from orb.backtest import DayResult, simulate_signal
+from orb.features import LOOKBACK, features
 from orb.market import Contract
-from orb.model import MODELS, candidates
-from orb.strategy import Settings
+from orb.strategy import Settings, find_signals
 
 # Fixed before looking at any result. Winners are held to the close throughout.
 SETUPS = tuple({"range_minutes": r, "target_r": 10.0, "stop": s} for r, s in product((5, 15), ("midpoint", "opposite")))
@@ -32,7 +37,9 @@ KEEP = (1.0, 0.5, 0.25, 0.1)  # share of breakouts a version aims to take
 
 _forest = dict(n_estimators=200, max_depth=4, min_samples_leaf=40, max_features=0.5, random_state=0)
 LEARNERS = {
-    **MODELS,
+    "linear": lambda: make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(0, 5, 11))),
+    "boosted trees": lambda: HistGradientBoostingRegressor(
+        max_depth=2, learning_rate=0.03, max_iter=120, min_samples_leaf=40, l2_regularization=10, random_state=0),
     "random forest": lambda: RandomForestRegressor(**_forest),
     "extra trees": lambda: ExtraTreesRegressor(**_forest),
     "nearest neighbours": lambda: make_pipeline(StandardScaler(), KNeighborsRegressor(100)),
@@ -43,6 +50,12 @@ LEARNERS = {
 BLEND = "average of all"
 FIRST_SCORE, FIRST_TRADE, STEP = 250, 500, 126
 ENOUGH = 30  # trades needed before a version can be judged at all
+
+
+class Candidate(NamedTuple):
+    inputs: list[float]
+    result: DayResult
+    r: float  # profit after costs divided by the risk budget
 
 
 class Version(NamedTuple):
@@ -69,6 +82,21 @@ class Committee:
 
     def predict(self, rows):
         return np.mean([m.predict(np.asarray(rows)) for m in self.models], axis=0) - self.bar
+
+
+def candidates(days, contract: Contract, settings: Settings) -> list[list[Candidate]]:
+    """Every breakout for every day, with what was known and what then happened."""
+    out = []
+    for i, day in enumerate(days):
+        found = []
+        if i >= LOOKBACK:
+            for signal in find_signals(day, settings):
+                result = simulate_signal(day, signal, contract, settings)
+                if result.trade:
+                    found.append(Candidate(features(day, days[i - LOOKBACK:i], signal, settings), result,
+                                           result.pnl / settings.risk_dollars))
+        out.append(found)
+    return out
 
 
 def _scores(job) -> np.ndarray:

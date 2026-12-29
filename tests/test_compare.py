@@ -7,7 +7,8 @@ import pytest
 from orb.backtest import DayResult, Trade
 from orb.charts import monthly
 from orb.cli import main
-from orb.compare import ENOUGH, KEEP, Version, best_version, compare, luck_check, random_picks, train_version
+from orb.compare import (ENOUGH, FIRST_TRADE, KEEP, Version, _select, best_version, candidates, compare,
+                         luck_check, random_picks, train_version)
 from orb.data import synthetic
 from orb.market import CONTRACTS, Bar, Day
 from orb.strategy import Settings
@@ -91,3 +92,19 @@ def test_compare_command_writes_a_chart_and_a_model(tmp_path, monkeypatch, capsy
     assert "Later, best version" in capsys.readouterr().out
     ET.parse(chart)
     assert cli.load_plan(model, "MNQ")["plan"].model is not None
+
+
+def test_model_can_skip_the_first_breakout_and_take_the_second():
+    days = synthetic(700, 5).days
+    table = candidates(days, MNQ, BASE)
+    rows = [(d, c) for d, found in enumerate(table) for c in found]
+    shorts_only = np.array([-c.inputs[0] for _, c in rows])
+    taken = _select(days, table, shorts_only, np.array([d for d, _ in rows]), 1.0)
+    assert len(taken) == len(days) - FIRST_TRADE  # never more than one result a day
+    assert {r.trade.side for r in taken if r.trade} == {-1}
+    assert any(r.trade and found[0].inputs[0] == 1 for r, found in zip(taken, table[FIRST_TRADE:]))
+
+
+def test_needs_enough_history():
+    with pytest.raises(ValueError, match="trading days"):
+        compare(synthetic(100).days, MNQ, BASE)

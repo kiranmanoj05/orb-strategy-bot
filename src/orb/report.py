@@ -25,8 +25,8 @@ def verdict(stats: Stats, stressed: Stats) -> str:
     return "Promising: now check unseen data"
 
 
-def render(title: str, subtitle: str, results: list[DayResult], stats: Stats, stressed: Stats | None,
-           report: ChallengeReport, synthetic: bool, conclusion: str | None = None) -> str:
+def render(title: str, subtitle: str, results: list[DayResult], stats: Stats, stressed: Stats,
+           report: ChallengeReport, synthetic: bool) -> str:
     out = []
 
     def text(x, y, value, size=16, colour=INK, weight=400, anchor="start"):
@@ -84,14 +84,14 @@ def render(title: str, subtitle: str, results: list[DayResult], stats: Stats, st
     cells = (("Net profit", money(stats.net)), ("Trades", f"{stats.trades:,}"),
              ("Win rate", f"{stats.win_rate:.0%}"), ("Average trade", money(stats.expectancy, 2)),
              ("Profit factor", factor), ("Worst drop", money(stats.drawdown)),
-             ("If costs double", money(stressed.net)) if stressed else ("Losing streak", stats.losing_streak))
+             ("If costs double", money(stressed.net)))
     panel(40, 430, 1120, 110)
     for i, (label, value) in enumerate(cells):
         text(64 + i * 156, 470, label, 14, MUTED)
         text(64 + i * 156, 506, value, 25, weight=700)
 
     panel(40, 560, 1120, 100)
-    text(64, 601, f"Verdict: {conclusion or verdict(stats, stressed)}", 22, weight=700)
+    text(64, 601, f"Verdict: {verdict(stats, stressed)}", 22, weight=700)
     text(64, 634, "Past results do not predict future profit. Attempts start on every trading day, so they overlap.", 14, MUTED)
     body = "\n".join(out)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" '

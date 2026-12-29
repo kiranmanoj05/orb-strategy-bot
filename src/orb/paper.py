@@ -45,7 +45,7 @@ def load_plan(path: Path, root: str) -> dict:
     """Only open model files you made yourself: loading one can run code."""
     saved = joblib.load(path)
     if saved["root"] != root or saved["inputs"] != NAMES:
-        raise ValueError(f"{path} was trained for something else; run `orb ml ... --save {path}` again")
+        raise ValueError(f"{path} was trained for something else; run `orb compare ... --save {path}` again")
     return saved
 
 

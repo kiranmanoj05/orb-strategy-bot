@@ -1,1 +1,1 @@
-"""Opening range breakout futures bot and prop firm challenge simulator."""
+"""Opening range breakout trading bot and prop firm challenge simulator."""

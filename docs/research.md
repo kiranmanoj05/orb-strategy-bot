@@ -1,7 +1,7 @@
 # Research notes
 
 What published tests say about opening range breakouts (ORB), and how that shaped this bot.
-December 2026. I read the replication pages; for the papers I used abstracts and summaries.
+December 2026. Based on the replication pages themselves, and on abstracts and summaries of the papers.
 
 ## Does ORB work?
 
@@ -18,7 +18,7 @@ December 2026. I read the replication pages; for the papers I used abstracts and
 of it, and what remains comes from a few big trend days. The honest starting assumption is that
 simple ORB has no edge after costs.
 
-## Which settings matter
+## First round: which settings matter
 
 | Setting | Options tested here | Why |
 |---|---|---|
@@ -29,31 +29,33 @@ simple ORB has no edge after costs.
 
 That's 12 combinations, kept small on purpose. Trying hundreds nearly guarantees a lucky winner.
 
-## Which model
+## First round: which model
 
-There was **no machine learning** in this project before. The job is a small table: a few thousand
+The job is a small table: a few thousand
 breakouts, each with 12 facts known at the time. For data of this kind:
 
 - **Boosted trees** are a strong default. [Grinsztajn et al.](https://arxiv.org/abs/2207.08815) found tree models still beat deep learning on tables of around 10,000 rows.
 - **A linear model** is the sanity check. If it does as well, the simpler one is better.
 - **Deep learning and reinforcement learning** need far more examples than one or two breakouts a day can give.
 
-The bot trains both models and picks whichever did better on recent past data. No model can be
-called "the best" in advance, so the walk-forward test decides.
+The first version trained both and kept whichever did better on recent past data. It made $40,283 on
+development days and $1,863 in its final test, against $7,813 for the same rules without a model.
+Its code has been replaced by the second round below, and remains in the git history.
+Here is its [final test sheet](final-results.svg).
 
 The design follows [meta-labelling](https://en.wikipedia.org/wiki/Meta-Labeling): the rule finds
 the breakout, and the model decides whether to act. It predicts profit in R instead of win or lose,
 because a strategy with few big winners can have a low win rate and still make money.
 
 **A warning from the evidence:** the NQ and TQQQ study above tried a tree-based filter on this
-strategy, and it failed on unseen data in nearly every year. Expect the same until real results say otherwise.
+strategy, and it failed on unseen data in nearly every year. The first version went the same way.
 
 ## How the model is kept honest
 
 1. It learns from the past, trades the next six months unseen, then moves forward and repeats.
 2. Settings are also chosen using only the past.
 3. It must beat the same rules without a model, not just make money.
-4. The most recent 20% of days stay untouched until `--final`.
+4. The most recent 20% of days never affect which version is chosen.
 5. Tests check that changing the future never changes an earlier decision.
 
 ## Second round: being selective
@@ -68,7 +70,7 @@ After the first model failed its final test, I looked for better models and for 
 | [Selective stock rankers](https://arxiv.org/pdf/2603.13252) | Model uncertainty doesn't reliably warn when the whole market changes | Don't treat confidence as protection |
 | [Bailey & Lopez de Prado](https://papers.ssrn.com/abstract=2460551) | Trying many versions inflates the best result | Count every version and run White's Reality Check |
 
-I read these as search summaries, not in full.
+These were read as search summaries, not in full.
 
 **Rules set before the first run:** seven models and their average, four levels of pickiness, a 5 or
 15 minute range, either stop, and winners held to the close. After the first run on development days
