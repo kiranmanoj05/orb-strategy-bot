@@ -6,10 +6,29 @@ This project tests an opening range breakout (ORB) strategy on the Nasdaq and S&
 minute at a time. It takes off realistic costs, runs the results through prop firm challenge
 rules, trains a model to pick the trades, and can paper trade the result on Alpaca.
 
-![Demo results sheet](docs/demo-results.svg)
+**The answer so far: no proven edge.** The model looked good on 2018 to 2024, then made almost
+nothing on the two years I had kept back.
 
-*The sheet above uses invented random prices. It shows the software working, not a real
-trading result.*
+![Final test results sheet](docs/final-results.svg)
+
+## Results on real prices
+
+QQQ one-minute prices, $250 risked per trade, positions up to $100,000, and 1 cent a share of
+slippage. Every day below was unseen by the model that traded it.
+
+| | Development: Dec 2017 to Oct 2024 | Final test: Oct 2024 to Dec 2026 |
+|---|---:|---:|
+| Original rule (15 minutes, 2R) | $4,790 | $1,367 |
+| Tuned settings, no model | $37,745 | $7,813 |
+| Machine learning model | $40,283 | **$1,863** |
+| Model's average trade | $34.08 | $4.76 |
+| Model's challenge pass rate | 42% | 12% |
+
+The final test was run once, on 29 December 2026, with nothing changed beforehand.
+
+- **The model added nothing reliable.** In the final test it made $10.78 a day less than the tuned rules, a gap small enough to be chance.
+- **Holding winners to the close mattered most.** Tuned rules beat the original in both periods, though their final-test profit could also be luck.
+- **The warning signs were there.** In development, the best 20 of 1,182 model trades made about 97% of its profit.
 
 ## Try it
 
@@ -109,7 +128,8 @@ target. Firms change their rules, so check [Topstep's page](https://help.topstep
 
 ## Limits
 
-- No real-data result has been published here yet.
+- The final test period has now been used. Any new idea needs fresh data, such as paper trading.
+- Real results cover QQQ shares, not futures.
 - It can't trade futures or connect to a prop firm yet. Paper trading uses QQQ or SPY shares.
 - This is a research project, not financial advice.
 - Futures fees default to $0.75 per contract per side, which is an assumption. Shares default to no fee and 1 cent of slippage.
