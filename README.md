@@ -6,12 +6,46 @@ This project tests an opening range breakout (ORB) strategy on the Nasdaq and S&
 minute at a time. It takes off realistic costs, runs the results through prop firm challenge
 rules, trains a model to pick the trades, and can paper trade the result on Alpaca.
 
-**The answer so far: no proven edge.** The model looked good on 2018 to 2024, then made almost
-nothing on the two years I had kept back.
+**The answer so far: promising, not proven.** The first model failed its final test. A pickier
+second version did much better, but on days that had already been looked at once, so it still has
+to prove itself in paper trading.
 
-![Final test results sheet](docs/final-results.svg)
+![Selective model, month by month](docs/comparison.svg)
 
-## Results on real prices
+## Second attempt: only trade when it's worth it
+
+`orb compare` tests seven kinds of model and their average, each at four levels of pickiness and
+four range and stop settings: 128 versions. The winner is chosen on days up to October 2024 only.
+It averages all seven models and takes about half of the breakouts.
+
+| QQQ, $250 risked per trade | Jan 2019 to Oct 2024 | Later: Oct 2024 to Dec 2026 |
+|---|---:|---:|
+| Every breakout, same settings | $37,243 | $4,202 |
+| **Selective model** | $46,415 | **$16,012** |
+| Its trades | 687 | 279 |
+| Its average trade | $67.56 | $57.39 |
+| Its worst drop | $5,125 | $3,963 |
+| Months that made money | 46 of 70 | 18 of 27 |
+| Challenge pass rate | 65% | 47% |
+
+**For it:** random picks from the same breakouts did as well only 0.2% of the time on later days.
+If all 128 versions were useless, the best would look this good about 2.5% of the time.
+
+**Against it:**
+
+- The later days had already been used to judge the first model, so this isn't a clean final test.
+- The later average trade could still be zero: its 95% range is -$0.03 to $114.81.
+- The best 20 of 279 later trades made more than the whole profit. The other 259 lost money overall.
+- With 2 cents of slippage instead of 1, development profit falls from $46,415 to $19,819. With 3 cents it is $4,271.
+- Six of the seven models inside the average were not clearly profitable by themselves on later days.
+
+```bash
+orb compare data/QQQ.csv.gz --contract QQQ                 # choose on development days
+orb compare data/QQQ.csv.gz --contract QQQ --later --save results/selective.joblib
+orb paper QQQ --model results/selective.joblib --dry-run   # the test that counts
+```
+
+## First attempt: failed its final test
 
 QQQ one-minute prices, $250 risked per trade, positions up to $100,000, and 1 cent a share of
 slippage. Every day below was unseen by the model that traded it.
@@ -145,6 +179,7 @@ target. Firms change their rules, so check [Topstep's page](https://help.topstep
 | `strategy.py` | Entry rules and position size |
 | `backtest.py` | Simulates trades and measures results |
 | `features.py`, `model.py` | What the model sees, how it learns and how it is tested |
+| `compare.py`, `charts.py` | Compares many models, checks for luck and draws every month |
 | `challenge.py` | Applies the prop firm rules |
 | `paper.py` | Trades a day on an Alpaca paper account |
 | `report.py`, `cli.py` | Results sheet and commands |

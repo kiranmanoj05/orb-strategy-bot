@@ -1,4 +1,4 @@
-"""Command line: `orb demo`, `orb fetch QQQ`, `orb test FILE`, `orb ml FILE`, `orb paper QQQ`."""
+"""Command line: `orb demo`, `orb fetch QQQ`, `orb test FILE`, `orb ml FILE`, `orb compare FILE`, `orb paper QQQ`."""
 
 import argparse
 from dataclasses import replace
@@ -7,7 +7,9 @@ from pathlib import Path
 
 from orb.alpaca import Alpaca, download
 from orb.backtest import backtest, summarise
+from orb.charts import monthly, render_comparison
 from orb.challenge import run_challenges
+from orb.compare import KEEP, best_version, compare, luck_check, random_picks, train_version
 from orb.data import Dataset, load_csv, synthetic
 from orb.market import CONTRACTS
 from orb.model import build_tables, choose, daily_edge, describe, train, walk_forward
@@ -40,6 +42,14 @@ def _parser() -> argparse.ArgumentParser:
     ml.add_argument("--risk", type=float, default=Settings().risk_dollars, help="dollars risked per trade")
     ml.add_argument("--output", type=Path, default=Path("results/ml-results.svg"))
     ml.add_argument("--save", type=Path, help="also train on every day used and save the model for `orb paper`")
+    many = commands.add_parser("compare", help="compare eight kinds of model at four levels of pickiness")
+    many.add_argument("csv", type=Path, help="CSV from `orb fetch`, or Databento ohlcv-1m")
+    many.add_argument("--contract", choices=CONTRACTS, default="MNQ")
+    many.add_argument("--risk", type=float, default=Settings().risk_dollars, help="dollars risked per trade")
+    many.add_argument("--slippage", type=int, default=Settings().slippage_ticks, help="ticks per market order")
+    many.add_argument("--later", action="store_true", help="also score the most recent 20%% of days, which never affect the choice")
+    many.add_argument("--save", type=Path, help="train the best version on every day used and save it for `orb paper`")
+    many.add_argument("--output", type=Path, default=Path("results/comparison.svg"))
     paper = commands.add_parser("paper", help="trade today on your Alpaca paper account (fake money)")
     paper.add_argument("symbol", choices=[c.root for c in CONTRACTS.values() if c.is_stock])
     paper.add_argument("--model", type=Path, help="model saved by `orb ml --save`; without it the fixed rule is used")
@@ -166,6 +176,61 @@ def _run_ml(args) -> None:
     print(f"\n  Results sheet: {args.output}\n")
 
 
+def _run_compare(args) -> None:
+    if args.output.suffix != ".svg":
+        raise ValueError("--output must end in .svg")
+    contract = CONTRACTS[args.contract]
+    data = load_csv(args.csv, contract)
+    split = int(len(data.days) * (1 - HOLDOUT_SHARE))
+    days = data.days if args.later else data.days[:split]
+    print(f"\n  Comparing models on {contract.root}: {data.label}. This takes about a minute.", flush=True)
+    found = compare(days, contract, Settings(risk_dollars=args.risk, fee_per_side=contract.fee, slippage_ticks=args.slippage))
+    cut = split - found.first
+    early = {v: r[:cut] for v, r in found.versions.items()}
+    best = best_version(early)  # chosen without looking at later days
+    luck = luck_check(list(early.values()))
+    table = {}
+    print(f"  Development days: {early[best][0].date} to {early[best][-1].date}. {len(early)} versions tried.\n")
+    print(f"  Average trade (trades){'':4}" + "".join(f"{'any profit' if k == 1 else f'best {k:.0%}':>16}" for k in KEEP))
+    for name in dict.fromkeys(v.model for v in early):
+        for keep in KEEP:
+            traded = [r.pnl for v, rs in early.items() if v.model == name and v.keep == keep for r in rs if r.trade]
+            table[name, keep] = (sum(traded) / len(traded) if traded else 0.0, len(traded) / len(found.plain))
+        print(f"  {name:26}" + "".join(f"{f'{money(a)} ({n:.0f})':>16}" for a, n in (table[name, k] for k in KEEP)))
+    s = best.settings
+    picky = "any trade it expects to profit" if best.keep == 1 else f"best {best.keep:.0%} of breakouts"
+    print(f"\n  Best on development days: {best.model}, {picky}, {s.range_minutes} min range, {s.stop} stop, held to the close")
+    print(f"  Chance that the best of {len(early)} useless versions looks this good: {luck:.1%}\n")
+    print(f"  {'':34}{'Net profit':>11}{'Trades':>8}{'Average':>10}{'Worst drop':>12}{'Months up':>11}{'Challenge':>11}")
+    parts = [("Development", slice(None, cut))] + ([("Later", slice(cut, None))] if args.later else [])
+    for part, piece in parts:
+        for name, results in (("best version", found.versions[best]), ("every breakout", found.plain[s]), ("auto picker", found.auto)):
+            r = results[piece]
+            t, rate, months = summarise(r), run_challenges(r).pass_rate, monthly(r).values()
+            print(f"  {part + ', ' + name:34}{money(t.net):>11}{t.trades:>8}{money(t.expectancy, 2):>10}{money(t.drawdown):>12}"
+                  f"{f'{sum(m > 0 for m in months)}/{len(months)}':>11}{'n/a' if rate is None else f'{rate:.0%}':>11}")
+    if args.later:
+        late, plain = found.versions[best][cut:], found.plain[s][cut:]
+        t, chance = summarise(late), random_picks(late, plain)
+        print(f"\n  Later average trade: 95% range {money(t.low, 2)} to {money(t.high, 2)}")
+        print(f"  Chance that random picks from the same breakouts do as well: {chance:.1%}")
+        good = t.low > 0 and chance < 0.05
+        answer = "Held up on later days" if good else "Not proven on later days. Don't trade real money on it."
+    else:
+        answer = "Chosen on development days. Check it on later days."
+    print(f"\n  Verdict: {answer}")
+    if args.save:
+        save_plan(args.save, Plan(s, train_version(days, contract, best, found.bars[best])), contract.root, days[-1].date, answer)
+        print(f"  Saved model: {args.save}")
+    end = found.versions[best]
+    subtitle = f"{contract.root}  |  {end[0].date} to {end[-1].date}  |  {best.model.replace("average of all", "average of seven models")}, {s.range_minutes} minute range, {s.stop} stop, held to the close"
+    note = f"Best of {len(early)} versions. If none had an edge, the best would still look this good {luck:.1%} of the time on development days."
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(render_comparison("Selective ORB model", subtitle, end, found.plain[s], table,
+                                             days[split].date if args.later else None, f"Verdict: {answer}", note))
+    print(f"\n  Chart: {args.output}\n")
+
+
 def _run_paper(args) -> None:
     contract = CONTRACTS[args.symbol]
     client = Alpaca.from_environment()
@@ -193,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Next: orb test {output} --contract {args.symbol}\n")
         elif args.command == "ml":
             _run_ml(args)
+        elif args.command == "compare":
+            _run_compare(args)
         elif args.command == "paper":
             _run_paper(args)
         else:
