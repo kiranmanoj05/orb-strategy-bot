@@ -1,39 +1,60 @@
-"""Pure opening-range calculation; no network, order or account side effects."""
+"""The trading rules: one opening range breakout per day, long or short."""
 
-from collections.abc import Iterable
-from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
+from dataclasses import dataclass
+from typing import NamedTuple
 
-from orb.domain import Bar, OpeningRange
-
-NEW_YORK = ZoneInfo("America/New_York")
+from orb.market import Contract, Day
 
 
-def calculate_opening_range(
-    bars: Iterable[Bar], symbol: str, session: date, available_at: datetime, *, range_minutes: int = 15
-) -> OpeningRange:
-    """Calculate a validated 5/15/30-minute range from 09:30 New York.
+@dataclass(frozen=True)
+class Settings:
+    range_minutes: int = 15
+    cutoff_minute: int = 90  # no entries from 11:00 New York
+    flatten_before_close: int = 5
+    target_r: float = 2.0
+    stop: str = "midpoint"  # or "opposite" side of the range
+    direction: str = "both"  # or "long" / "short"
+    risk_dollars: float = 250.0
+    fee_per_side: float = 0.75  # dollars per contract; an assumption, check your broker
+    slippage_ticks: int = 1  # per market or stop order
 
-    available_at is the replay or real clock, preventing premature consumption.
-    Holiday and early-close validation belongs to the exchange session service.
-    Input may include other symbols and bars outside the range; they are ignored.
-    Missing and duplicate range minutes are errors, never silently repaired.
-    """
-    if available_at.tzinfo is None or available_at.utcoffset() is None:
-        raise ValueError("available_at must be timezone-aware")
-    if type(range_minutes) is not int or range_minutes not in (5, 15, 30):
-        raise ValueError('supported opening ranges are 5, 15 or 30 minutes')
-    start = datetime.combine(session, time(9, 30), NEW_YORK)
-    end = start + timedelta(minutes=range_minutes)
-    if available_at < end:
-        raise ValueError("opening range is not complete yet")
-    selected = [b for b in bars if b.symbol == symbol and start <= b.start < end]
-    actual = [b.start.astimezone(timezone.utc) for b in selected]
-    expected = { (start + timedelta(minutes=i)).astimezone(timezone.utc) for i in range(range_minutes) }
-    if len(actual) != range_minutes or set(actual) != expected:
-        raise ValueError(f"opening range requires exactly {range_minutes} distinct consecutive minutes")
-    high = max(b.high for b in selected)
-    low = min(b.low for b in selected)
-    if high == low:
-        raise ValueError("zero-width opening range is not tradeable")
-    return OpeningRange(symbol, start, end, high, low)
+    def __post_init__(self):
+        if self.range_minutes not in (5, 15, 30):
+            raise ValueError("range must be 5, 15 or 30 minutes")
+        if self.stop not in ("midpoint", "opposite") or self.direction not in ("both", "long", "short"):
+            raise ValueError("unknown stop or direction")
+        if self.target_r <= 0 or self.risk_dollars <= 0 or self.fee_per_side < 0 or self.slippage_ticks < 0:
+            raise ValueError("target and risk must be positive; costs cannot be negative")
+
+
+class Signal(NamedTuple):
+    minute: int  # the breakout bar; the order goes in on the next one
+    side: int  # +1 long, -1 short
+    stop: int
+
+
+def find_signal(day: Day, settings: Settings) -> Signal | None:
+    """First one-minute close outside the range. Reads bars strictly in order."""
+    opening = [b for b in day.bars if b.minute < settings.range_minutes]
+    high, low = max(b.high for b in opening), min(b.low for b in opening)
+    for bar in day.bars:
+        if bar.minute < settings.range_minutes:
+            continue
+        if bar.minute + 1 >= settings.cutoff_minute:
+            return None
+        side = 1 if bar.close > high else -1 if bar.close < low else 0
+        if not side or (settings.direction != "both" and side != (1 if settings.direction == "long" else -1)):
+            continue
+        if settings.stop == "opposite":
+            stop = low if side > 0 else high
+        else:  # round to a whole tick, away from the entry
+            stop = (high + low) // 2 if side > 0 else -(-(high + low) // 2)
+        return Signal(bar.minute, side, stop)
+    return None
+
+
+def position_size(entry: int, stop: int, contract: Contract, settings: Settings) -> int:
+    """Whole contracts whose loss at the stop, after costs, fits the risk budget."""
+    ticks = abs(entry - stop) + 2 * settings.slippage_ticks
+    loss = ticks * contract.tick_value + 2 * settings.fee_per_side
+    return min(int(settings.risk_dollars // loss), contract.max_contracts)

@@ -1,0 +1,98 @@
+"""Command line: `orb demo` or `orb test your-data.csv`."""
+
+import argparse
+from dataclasses import replace
+from pathlib import Path
+
+from orb.backtest import backtest, summarise
+from orb.challenge import run_challenges
+from orb.data import Dataset, load_csv, synthetic
+from orb.market import CONTRACTS
+from orb.report import money, render, verdict
+from orb.strategy import Settings
+
+HOLDOUT_SHARE = 0.2
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="orb", description="Test an opening range breakout bot against prop firm challenge rules.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    demo = commands.add_parser("demo", help="run on invented random prices, no data needed")
+    test = commands.add_parser("test", help="run on real one-minute futures data")
+    test.add_argument("csv", type=Path, help="Databento ohlcv-1m CSV, plain or .gz")
+    test.add_argument("--final", action="store_true",
+                      help="score the held-back recent months; do this once, when your settings are fixed")
+    defaults = Settings()
+    for command in (demo, test):
+        command.add_argument("--contract", choices=CONTRACTS, default="MNQ")
+        command.add_argument("--range", type=int, choices=(5, 15, 30), default=defaults.range_minutes)
+        command.add_argument("--target", type=float, default=defaults.target_r, help="profit target as a multiple of risk")
+        command.add_argument("--stop", choices=("midpoint", "opposite"), default=defaults.stop)
+        command.add_argument("--direction", choices=("both", "long", "short"), default=defaults.direction)
+        command.add_argument("--risk", type=float, default=defaults.risk_dollars, help="dollars risked per trade")
+        command.add_argument("--fee", type=float, default=defaults.fee_per_side, help="dollars per contract per side")
+        command.add_argument("--slippage", type=int, default=defaults.slippage_ticks, help="ticks per market order")
+        command.add_argument("--output", type=Path, default=Path("results/results.svg"))
+    return parser
+
+
+def _run(args) -> None:
+    settings = Settings(range_minutes=args.range, target_r=args.target, stop=args.stop, direction=args.direction,
+                        risk_dollars=args.risk, fee_per_side=args.fee, slippage_ticks=args.slippage)
+    if args.output.suffix != ".svg":
+        raise ValueError("--output must end in .svg")
+    contract = CONTRACTS[args.contract]
+    data: Dataset = synthetic() if args.command == "demo" else load_csv(args.csv, contract)
+    days, part = data.days, "trading days"
+    if not data.synthetic:
+        split = int(len(days) * (1 - HOLDOUT_SHARE))
+        if split < 1:
+            raise ValueError("not enough days to hold any back")
+        days, part = (days[split:], "held-back days") if args.final else (days[:split], "development days")
+
+    results = backtest(days, contract, settings)
+    stats = summarise(results)
+    stressed = summarise(backtest(days, contract, replace(
+        settings, fee_per_side=settings.fee_per_side * 2, slippage_ticks=settings.slippage_ticks * 2)))
+    report = run_challenges(results)
+    counts, rate = report.counts, report.pass_rate
+
+    print(f"\n  {contract.root} opening range breakout: {data.label}")
+    if data.synthetic:
+        print("  DEMO: prices are invented coin flips, so no strategy can have an edge here.")
+    print(f"  {days[0].date} to {days[-1].date}, {len(days)} {part}, {len(data.skipped)} skipped")
+    for day, reason in data.skipped[:5]:
+        print(f"    skipped {day}: {reason}")
+    if len(data.skipped) > 5:
+        print(f"    ...and {len(data.skipped) - 5} more")
+    print(f"""
+  {report.rules.name} challenge
+    Pass rate        {'n/a' if rate is None else f'{rate:.0%}'} of finished attempts
+    Passed / failed  {counts['passed']} / {counts['failed']} ({counts['unfinished']} unfinished)
+
+  Strategy, after costs
+    Net profit       {money(stats.net)} from {stats.trades} trades
+    Average trade    {money(stats.expectancy, 2)} (95% range {money(stats.low, 2)} to {money(stats.high, 2)})
+    Win rate         {stats.win_rate:.0%}
+    Worst drop       {money(stats.drawdown)}
+    Losing streak    {stats.losing_streak}
+    If costs double  {money(stressed.net)}
+
+  Verdict: {verdict(stats, stressed)}""")
+    if not data.synthetic and not args.final:
+        print("  The most recent 20% of days are held back. Use --final once your settings are fixed.")
+    subtitle = f"{contract.root}  |  {days[0].date} to {days[-1].date}  |  {len(days)} {part}"
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(render("Opening range breakout bot", subtitle, results, stats, stressed, report, data.synthetic))
+    print(f"\n  Results sheet: {args.output}\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _parser()
+    args = parser.parse_args(argv)
+    try:
+        _run(args)
+    except (ValueError, OSError) as error:
+        parser.exit(2, f"orb: {error}\n")
+    return 0
