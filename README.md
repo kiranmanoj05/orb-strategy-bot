@@ -22,6 +22,9 @@ pip install -e '.[dev]'
 orb demo
 ```
 
+On a Mac that syncs Desktop to iCloud, create the environment outside it, for example
+`python3 -m venv ~/.venvs/orb`. iCloud can hide files that Python needs.
+
 ## Test it on real trading days
 
 Prices come from [Alpaca](https://alpaca.markets), whose free plan includes one-minute history
