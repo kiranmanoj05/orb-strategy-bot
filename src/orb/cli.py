@@ -1,4 +1,4 @@
-"""Command line: `orb demo`, `orb fetch QQQ`, `orb test FILE`, `orb compare FILE`, `orb paper QQQ`."""
+"""Command line: `orb demo`, `orb fetch QQQ`, `orb test FILE`, `orb compare FILE`, `orb site FILE`, `orb paper QQQ`."""
 
 import argparse
 from dataclasses import replace
@@ -14,6 +14,7 @@ from orb.data import Dataset, load_csv, synthetic
 from orb.market import CONTRACTS
 from orb.paper import PaperDay, Plan, load_plan, logger, run, save_plan
 from orb.report import money, render, verdict
+from orb.site import build, write
 from orb.strategy import Settings
 
 HOLDOUT_SHARE = 0.2
@@ -41,6 +42,10 @@ def _parser() -> argparse.ArgumentParser:
     many.add_argument("--later", action="store_true", help="also score the most recent 20%% of days, which never affect the choice")
     many.add_argument("--save", type=Path, help="train the best version on every day used and save it for `orb paper`")
     many.add_argument("--output", type=Path, default=Path("results/comparison.svg"))
+    site = commands.add_parser("site", help="refresh the numbers behind the results dashboard")
+    site.add_argument("csv", type=Path, help="CSV from `orb fetch`")
+    site.add_argument("--contract", choices=[c.root for c in CONTRACTS.values() if c.is_stock], default="QQQ")
+    site.add_argument("--output", type=Path, default=Path("docs/data.js"))
     paper = commands.add_parser("paper", help="trade today on your Alpaca paper account (fake money)")
     paper.add_argument("symbol", choices=[c.root for c in CONTRACTS.values() if c.is_stock])
     paper.add_argument("--model", type=Path, help="model saved by `orb compare --save`; without it the fixed rule is used")
@@ -166,6 +171,14 @@ def _run_compare(args) -> None:
     print(f"\n  Chart: {args.output}\n")
 
 
+def _run_site(args) -> None:
+    contract = CONTRACTS[args.contract]
+    data = load_csv(args.csv, contract)
+    print("\n  Scoring every model at three levels of slippage. This takes a few minutes.", flush=True)
+    write(args.output, build(data.days, int(len(data.days) * (1 - HOLDOUT_SHARE)), contract, Settings(fee_per_side=contract.fee)))
+    print(f"  Saved {args.output}. Open {args.output.with_name('index.html')} to see it.\n")
+
+
 def _run_paper(args) -> None:
     contract = CONTRACTS[args.symbol]
     client = Alpaca.from_environment()
@@ -193,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Next: orb test {output} --contract {args.symbol}\n")
         elif args.command == "compare":
             _run_compare(args)
+        elif args.command == "site":
+            _run_site(args)
         elif args.command == "paper":
             _run_paper(args)
         else:

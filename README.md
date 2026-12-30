@@ -11,14 +11,12 @@ test. My second is much pickier and did far better, but I still wouldn't put rea
 
 ![Profit for every month, 2019 to 2026](docs/comparison.svg)
 
+There's also an animated [results page](docs/index.html). Download the repo and open it in a browser to replay
+eight years of trades, compare the models or start a prop challenge on any day.
+
 ## How I got here
 
-**I started by building the wrong thing.** The first version had a web dashboard and a lot of code
-for recovering from order problems. It looked like a product, but it couldn't answer the only
-question that mattered: does the strategy work? I'd lost the plot a bit, so I deleted it, about
-35,000 lines, and started again with something small.
-
-**I made the test the main part.** The new version replays each day minute by minute, takes off
+**I made the test the main part.** The bot replays each day minute by minute, takes off
 costs, and runs the results through the rules of a $50,000 Topstep challenge.
 
 **Then I tested it on nothing.** I ran it on 40 sets of random prices, where no strategy can have
@@ -112,6 +110,8 @@ orb compare data/QQQ.csv.gz --contract QQQ --later --save results/selective.jobl
 `orb test` runs the simple rule: a 15-minute range, a stop at the middle and a target of twice the
 risk. `orb compare` tests the models and draws the chart above.
 
+`orb site data/QQQ.csv.gz` refreshes the numbers behind the results page.
+
 To trade with fake money, start this before 09:30 New York time and keep the computer awake:
 
 ```bash
@@ -143,5 +143,6 @@ This is a research project, not financial advice.
 | `features.py`, `compare.py` | What the models see, and how they're compared |
 | `paper.py` | Paper trading |
 | `charts.py`, `report.py`, `cli.py` | Charts and commands |
+| `site.py`, `docs/` | The results page, animated with [Motion](https://motion.dev) |
 
 I built this with help from [Claude Code](https://claude.com/claude-code).
