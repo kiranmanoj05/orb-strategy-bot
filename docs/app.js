@@ -1,142 +1,150 @@
-/* All numbers come from data.js, written by `orb site`. Charts are plain SVG
-   and canvas; Motion (motion.dev) runs the animation. Without it, or with
-   reduced motion on, everything is drawn finished. */
+/* Numbers come from data.js, written by `orb site`. No libraries: the two scenes
+   are canvases redrawn from the scroll position, so scrolling back rewinds them. */
 {
-const D = window.ORB, M = window.Motion, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const calm = !M || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const D = window.ORB, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, N = D.dates.length, CUT = D.cut, RED = "#ff4a2e";
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const cash = (v, d = 0) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "), N = D.dates.length, CUT = D.cut;
 const day = s => { const [y, m, d] = s.split("-"); return `${+d} ${MONTHS[m - 1]} ${y}`; };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pct = v => Math.round(v * 100) + "%", smooth = [0.22, 1, 0.36, 1];
-const colour = (el, name) => { el.style.outlineColor = `var(${name})`; const c = getComputedStyle(el).outlineColor; el.style.outlineColor = ""; return c; };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, pct = v => Math.round(v * 100) + "%";
+const span = (p, a, b) => clamp((p - a) / (b - a)), soft = t => t * t * (3 - 2 * t), ease = (p, a, b) => soft(span(p, a, b));
+const running = list => { let t = 0; return list.map(v => t += v); };
+if (calm) document.documentElement.classList.add("still");
 
-function tween(from, to, seconds, draw, ease = smooth, done) {
-  if (calm || document.hidden) { draw(to); done?.(); return {stop() {}}; }
-  return M.animate(from, to, {duration: seconds, ease, onUpdate: draw, onComplete: done});
+function sized(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, r = Math.min(2, devicePixelRatio || 1), W = Math.round(w * r), H = Math.round(h * r);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const c = canvas.getContext("2d"); c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h); c.globalAlpha = 1; return {c, w, h, r};
 }
-function whenSeen(el, run) {
-  const watch = new IntersectionObserver(found => { if (found.some(e => e.isIntersecting)) { watch.disconnect(); run(); } }, {threshold: 0.35});
-  watch.observe(el);
-}
-const onSize = (el, draw) => new ResizeObserver(() => el.clientWidth && draw()).observe(el);
-const running = values => { let t = 0; return values.map(v => t += v); };
-const text = (x, y, words, more = "") => `<text x="${x}" y="${y}" font-size="15" fill="currentColor" ${more}>${words}</text>`;
-const choose = (buttons, change) => buttons.forEach(b => b.onclick = () => { buttons.forEach(o => o.setAttribute("aria-pressed", o === b)); change(b.dataset); });
-const tip = $("#tip"), hideTip = () => tip.hidden = true;
-function showTip(words, x, y) { tip.textContent = words; tip.hidden = false; tip.style.transform = `translate(${clamp(x + 14, 8, innerWidth - tip.offsetWidth - 8)}px,${Math.max(8, y - tip.offsetHeight - 12)}px)`; }
-addEventListener("scroll", hideTip, {passive: true});
-
-/* The opening chart: the running total above, each trade below, one shared timeline */
-{
-  const svg = $("#hero"), bot = running(D.chosen), plain = running(D.everything), low = Math.min(...bot, ...plain), high = Math.max(...bot), big = Math.max(...D.chosen);
-  const taken = D.trades.map(t => t[0]);
-  let streak = [], now = []; for (const i of taken) { if (D.chosen[i] < 0) { now.push(i); if (now.length > streak.length) streak = [...now]; } else now = []; }
-  let at = N - 1, play;
-  const draw = () => {
-    const w = svg.clientWidth, h = svg.clientHeight, wide = w > 760, end = Math.round(at), left = wide ? 0 : 0, right = wide ? w * .1 : 16;
-    const x = i => left + i / (N - 1) * (w - right - left), split = h * .7, y = v => split - (v - low) / (high - low) * (split - 104), zero = h - 64, z = v => zero - v / big * (h * .2);
-    const path = line => { let d = ""; for (let i = 0; i <= end; i++) d += `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(line[i]).toFixed(1)}`; return d; };
-    let won = "", lost = ""; for (const i of taken) { if (i > end) break; const age = clamp((end - i) / 14, .05, 1), s = `M${x(i).toFixed(1)} ${zero}V${z(D.chosen[i] * (at === N - 1 ? 1 : age)).toFixed(1)}`; D.chosen[i] > 0 ? won += s : lost += s; }
-    const px = x(end), py = y(bot[end]), thick = Math.max(1, w / N * 1.1), a = x(streak[0]), b = x(streak.at(-1)), flip = px > w * .5, side = `text-anchor="${flip ? "end" : "start"}"`, tx = clamp(px + (flip ? -16 : 16), 18, w - 14);
-    let years = "", seen = ""; for (let i = 1; i < N; i++) { const yr = D.dates[i].slice(0, 4); if (yr !== D.dates[i - 1].slice(0, 4) && (wide || yr % 2 === 0)) years += text(x(i), h - 4, yr, 'fill-opacity=".65"'); }
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    svg.innerHTML = `${years}<rect x="${x(CUT)}" y="0" width="${w - x(CUT)}" height="${zero + 12}" fill="currentColor" fill-opacity=".055"/>${text(wide ? x(CUT) + 12 : w - 12, split - 16, wide ? "Later days, never used to choose" : "Later days", wide ? "" : 'text-anchor="end"')}
-      <path d="${path(plain)}" fill="none" stroke="var(--mid)" stroke-width="1.5"/>
-      <path d="${won}" stroke="currentColor" stroke-width="${thick}"/><path d="${lost}" stroke="var(--red)" stroke-width="${thick}"/>
-      <path d="${path(bot)}" fill="none" stroke="currentColor" stroke-width="${wide ? 4 : 3}" stroke-linejoin="round"/><circle cx="${px}" cy="${py}" r="7" fill="var(--red)"/>
-      ${end >= streak.at(-1) && wide ? `<path d="M${a} ${zero + 16}V${zero + 21}H${b}V${zero + 16}" fill="none" stroke="var(--red)" stroke-width="2"/>${text(b + 8, zero + 25, `${streak.length} losses in a row`, 'style="fill:var(--red)" paint-order="stroke" stroke="var(--bg)" stroke-width="5"')}` : ""}
-      <text x="${tx}" y="${py - 14}" ${side} font-size="${wide ? 56 : 38}" font-weight="750" style="font-stretch:75%" fill="currentColor">${cash(bot[end])}</text>
-      ${text(tx, py - (wide ? 66 : 50), day(D.dates[end]), side)}
-      ${end > N - 5 ? text(px - 4, y(plain[end]) + 44, `Taking every breakout: ${cash(plain[end])}`, 'text-anchor="end" paint-order="stroke" stroke="var(--shade)" stroke-width="6"') : ""}`;
-  };
-  const replay = () => { play?.stop(); play = tween(0, N - 1, 7, v => { at = v; draw(); }, [0.35, 0, 0.4, 1], () => { at = N - 1; draw(); }); };
-  onSize(svg, draw); replay(); $("#replay").onclick = replay;
-  svg.onpointermove = e => { play?.stop(); const w = svg.clientWidth; at = Math.round(clamp(e.offsetX / (w - (w > 760 ? w * .1 : 16)), 0, 1) * (N - 1)); draw(); };
-  svg.onpointerleave = () => { at = N - 1; draw(); };
+function captions(scene, p) {
+  for (const el of scene.words) {
+    const a = +el.dataset.in, b = +el.dataset.out, enter = ease(p, a, a + .015), leave = ease(p, b, b + .015);
+    el.style.opacity = enter * (1 - leave); el.style.transform = `translateY(${(1 - enter) * 70 - leave * 70}px) scale(${1 + leave * .06})`; el.style.visibility = enter * (1 - leave) ? "visible" : "hidden";
+  }
 }
 
-/* One drawn trade */
-{
-  const shapes = {
-    win: [50, 53, 49, 55, 52, 56, 53, 51, 54, 52, 55, 60, 62, 59, 63, 67, 65, 70, 74, 72, 77, 75, 81, 85, 83, 88, 86, 92, 96, 94, 99],
-    loss: [50, 53, 49, 55, 52, 56, 53, 51, 54, 52, 55, 60, 61, 58, 59, 55, 56, 52, 49, 47, 48, 45, 46, 43, 44, 41, 42, 40, 41, 39, 40]};
-  const first = [["Watch five minutes", "Mark the high and low after the 09:30 open."], ["Wait for a breakout", "Price closes outside that range. The models decide whether to take it."], ["Get in, set a stop", "The stop goes halfway down the range, so a loss is about $250 at most."]];
-  const last = {win: ["Hold to the close", "The bot sells five minutes before the close, or at ten times its risk."], loss: ["Get stopped out", "Price falls back to the stop and the trade closes. 717 of 966 trades lost money."]};
-  const ends = [5, 11, 13, 30], svg = $("#example"), wobble = i => 1.2 + (i * 7 % 5) * .45; let kind = "win", step = 3, at = 30, play, timer;
-  const draw = () => {
-    const w = svg.clientWidth, h = svg.clientHeight, p = shapes[kind], bottom = kind === "win" ? 44 : 34, top = kind === "win" ? 103 : 68, y = v => h - 8 - (v - bottom) / (top - bottom) * (h - 34), gap = w / 31, x = i => i * gap + gap / 2;
-    const high = 57.2, low = 47.2, mid = (high + low) / 2, out = kind === "loss" ? p.findIndex((v, i) => i > 12 && v < mid) : 30;
-    let s = "";
-    if (at >= 4) s += `<rect x="0" y="${y(high)}" width="${gap * 5}" height="${y(low) - y(high)}" fill="currentColor" fill-opacity=".1"/><path d="M0 ${y(high)}H${w}M0 ${y(low)}H${w}" stroke="var(--mid)"/>${text(w, y(high) - 8, "High", 'text-anchor="end"')}${text(w, y(low) + 20, "Low", 'text-anchor="end"')}`;
-    if (at >= 12) s += `<path d="M${x(12)} ${y(mid)}H${x(Math.min(at, out))}" stroke="var(--red)" stroke-width="3"/>${text(x(13), y(mid) + 21, "Stop", 'style="fill:var(--red)" font-weight="650"')}`;
+/* Scene one: a trade, every trade, the total, the sort, the catch */
+const film = (() => {
+  const price = [50, 53, 49, 55, 52, 56, 53, 51, 54, 52, 55, 60, 62, 59, 63, 67, 65, 70, 74, 72, 77, 75, 81, 85, 83, 88, 86, 92, 96, 94, 99], wick = i => 1.2 + (i * 7 % 5) * .45;
+  const trades = D.trades.map(([i]) => ({i, pnl: D.chosen[i], later: i >= CUT})), n = trades.length, bot = running(D.chosen), low = Math.min(...bot), high = Math.max(...bot), big = Math.max(...D.chosen);
+  [...trades].sort((a, b) => a.pnl - b.pnl).forEach((t, i) => t.rank = i);
+  const later = trades.filter(t => t.later).sort((a, b) => a.pnl - b.pnl), L = later.length; later.forEach((t, i) => { t.place = i; t.best = L - 1 - i; });
+  const TOP = 20, star = trades.filter(t => t.i > N * .3 && t.i < N * .6).reduce((a, b) => b.pnl > a.pnl ? b : a);
+  const total = later.reduce((s, t) => s + t.pnl, 0), money = $("#money"), when = $("#when"), left = $("#left"), without = $("#without");
+
+  function candles(c, w, h, p, x1, zero, amp) {
+    const a = span(p, .02, .285), fold = ease(p, .285, .335); if (fold === 1) return;
+    const at = a < .3 ? mix(4.99, 5, a / .3) : a < .5 ? mix(5, 11.99, (a - .3) / .2) : a < .62 ? mix(11.99, 13, (a - .5) / .12) : mix(13, 30.99, (a - .62) / .38);
+    const gap = w / 32, X = i => gap * (i + 1), Y = v => h * .93 - (v - 44) / 57 * h * .62;
+    // The camera starts close on the opening range, moves to the breakout, then pulls back.
+    const near = 1 - ease(a, .08, .3), brk = ease(a, .3, .48) * (1 - ease(a, .6, .8)), tall = h > w, zoom = 1 + near * (tall ? 4.2 : 2.6) + brk * (tall ? 2.2 : 1.1), fx = mix(mix(w / 2, X(2), near), X(11), brk), fy = mix(mix(h / 2, Y(52), near), Y(57), brk), tx = mix(w / 2, w * .5, near), ty = mix(h / 2, h * .68, Math.max(near, brk));
+    c.save(); c.globalAlpha = 1 - ease(fold, .75, 1);
+    c.translate(x1, zero); c.scale(mix(1, .004, fold), mix(1, star.pnl / big * amp / (h * .62), fold)); c.translate(mix(0, -w / 2, fold) - x1 * (1 - fold), mix(-zero, -h * .93, fold));
+    c.translate(tx, ty); c.scale(zoom, zoom); c.translate(-fx, -fy);
+    const top = Y(57.2), base = Y(47.2), line = 1.5 / zoom, open = ease(a, .06, .2);
+    c.fillStyle = `rgba(255,255,255,${.13 * open})`; c.fillRect(X(0) - gap / 2, top, gap * 5, base - top);
+    c.fillStyle = `rgba(255,255,255,${.45 * open})`; c.fillRect(X(0) - gap / 2, top, w * open, line); c.fillRect(X(0) - gap / 2, base, w * open, line);
+    const stop = ease(a, .56, .66); if (stop) { c.fillStyle = RED; c.fillRect(X(12), Y(52.2) - line, (X(Math.max(13, at)) - X(12)) * stop, line * 2); }
     for (let i = 0; i <= Math.min(30, Math.floor(at)); i++) {
-      const open = i ? p[i - 1] : 51, close = i + 1 > at ? open + (p[i] - open) * (at - i || 1) : p[i], t = Math.max(open, close), b = Math.min(open, close);
-      s += `<g opacity="${i > out ? .22 : 1}"><path d="M${x(i)} ${y(t + wobble(i))}V${y(b - wobble(i + 2))}" stroke="currentColor" stroke-width="1.5"/><rect x="${x(i) - gap * .34}" y="${y(t)}" width="${gap * .68}" height="${Math.max(2, y(b) - y(t))}" fill="${close >= open ? "var(--bg)" : "currentColor"}" stroke="currentColor" stroke-width="2"/></g>`;
+      const o = i ? price[i - 1] : 51, e = i === Math.floor(at) ? soft(clamp((at - i) * 1.2)) : 1, v = mix(o, price[i], e), hi = Math.max(o, v), lo = Math.min(o, v);
+      c.strokeStyle = c.fillStyle = i === 11 ? RED : "#fff"; c.lineWidth = 2 / Math.sqrt(zoom);
+      c.beginPath(); c.moveTo(X(i), Y(hi + wick(i) * e)); c.lineTo(X(i), Y(lo - wick(i + 2) * e)); c.stroke();
+      const y = Y(hi), t = Math.max(1, Y(lo) - y); if (v >= o) { if (i !== 11) c.fillStyle = "#000"; c.fillRect(X(i) - gap * .34, y, gap * .68, t); c.strokeRect(X(i) - gap * .34, y, gap * .68, t); } else c.fillRect(X(i) - gap * .34, y, gap * .68, t);
     }
-    if (at >= 11) s += text(x(11), y(63) - 12, "Breakout", 'text-anchor="middle" font-weight="650"') + `<path d="M${x(11)} ${y(63) - 6}V${y(61.8)}" stroke="currentColor" stroke-width="2"/>`;
-    if (at >= out) s += kind === "win" ? `<circle cx="${x(30)}" cy="${y(99)}" r="8" fill="var(--red)"/>${text(x(30) - 18, y(99) + 5, "Sold at the close", 'text-anchor="end" font-weight="650"')}` : `<circle cx="${x(out)}" cy="${y(mid)}" r="8" fill="var(--red)"/>${text(x(out) + 14, y(mid) - 12, "Stopped out", 'font-weight="650"')}`;
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.innerHTML = s;
+    c.restore();
+  }
+  function draw(canvas, p) {
+    const {c, w, h} = sized(canvas), small = ease(p, .4, .45) * (1 - ease(p, .66, .71)), sort = ease(p, .67, .75), only = ease(p, .775, .835), take = span(p, .85, .97);
+    const zero = mix(h * .86, h * .93, small), amp = mix(h * .56, h * .2, small), q = ease(p, .42, .64), end = q * (N - 1), one = X => X * w;
+    const x1 = one(star.i / N); candles(c, w, h, p, x1, zero, amp);
+    const ripple = span(p, .3, .4), counting = small * (p < .66 ? 1 : 0);
+    if (ripple) for (const t of trades) {
+      const date = t.i / N, show = t === star ? ease(p, .315, .335) : soft(clamp(ripple * 2.2 - Math.abs(date - star.i / N) * 1.9)); if (!show) continue;
+      let x = mix(date, t.rank / n, sort), wide = w / n, alpha = 1, lift = 0;
+      if (t.later) { x = mix(x, t.place / L, only); wide = mix(wide, w / L, only); if (t.best < TOP) { const go = soft(clamp(take * 1.7 - t.best / TOP * .7)); lift = go * h * 1.1; alpha = 1 - go * .6; } } else alpha = 1 - only;
+      if (!alpha) continue;
+      if (counting && t.i > end) alpha *= 1 - .72 * small;
+      c.globalAlpha = alpha; c.fillStyle = t.pnl > 0 ? "#fff" : RED; const y = -t.pnl / big * amp * show, body = Math.max(.8, wide * mix(.72, 1.06, sort));
+      c.fillRect(x * w, (y < 0 ? zero + y : zero) - lift, body, Math.max(1, Math.abs(y)));
+    }
+    c.globalAlpha = 1;
+    const fade = ease(p, .41, .44) * (1 - ease(p, .655, .685));
+    if (fade) {
+      const x = i => i / N * w * .97, y = v => h * .68 - (v - low) / (high - low) * h * (w > h ? .5 : .34), last = Math.floor(end), f = end - last, value = mix(bot[last], bot[Math.min(N - 1, last + 1)], f);
+      c.globalAlpha = fade; c.beginPath(); for (let i = 0; i <= last; i++) c.lineTo(x(i), y(bot[i])); c.lineTo(x(end), y(value)); c.strokeStyle = "#fff"; c.lineWidth = w > 800 ? 5 : 3.5; c.lineJoin = "round"; c.stroke();
+      c.fillStyle = RED; c.beginPath(); c.arc(x(end), y(value), w > 800 ? 11 : 8, 0, 7); c.fill(); c.globalAlpha = 1;
+      money.textContent = cash(value); when.textContent = day(D.dates[last]);
+    }
+    const gone = later.filter(t => t.best < TOP && take * 1.7 - t.best / TOP * .7 > .5), sum = total - gone.reduce((s, t) => s + t.pnl, 0);
+    left.textContent = cash(sum); left.className = sum < 0 ? "red" : ""; without.textContent = gone.length ? `After Oct 2024, without its ${gone.length} best trade${gone.length > 1 ? "s" : ""}` : "After Oct 2024";
+  }
+  return {el: $("#top"), draw, still: .64};
+})();
+
+/* Scene two: seven models, then the bot */
+const cast = (() => {
+  const names = Object.keys(D.curves).filter(m => m !== D.best.model), bot = D.curves[D.best.model], all = [...names.map(m => D.curves[m]), bot], low = Math.min(...all.flat()), high = Math.max(...all.flat()), count = bot.length - 1;
+  function draw(canvas, p) {
+    const {c, w, h} = sized(canvas), wide = w > 820, size = wide ? 17 : 13, right = wide ? 210 : 140, x = i => i / count * (w - right), top = h * (w > h ? .3 : .36), y = v => h * .93 - (v - low) / (high - low) * (h * .93 - top);
+    const a = ease(p, .02, .46), b = ease(p, .54, .9), dim = 1 - .72 * ease(p, .5, .62);
+    const line = (list, t) => { const end = t * count, k = Math.floor(end), v = mix(list[k], list[Math.min(count, k + 1)], end - k); c.beginPath(); for (let i = 0; i <= k; i++) c.lineTo(x(i), y(list[i])); c.lineTo(x(end), y(v)); c.stroke(); return [x(end), y(v)]; };
+    c.lineJoin = "round"; c.font = `500 ${size}px Archivo,sans-serif`; c.strokeStyle = c.fillStyle = "#fff"; c.globalAlpha = dim; c.lineWidth = wide ? 2 : 1.5;
+    const tips = names.map(m => [m, ...line(D.curves[m], a)]).sort((m, k) => m[2] - k[2]); let last = -99;
+    for (const t of tips) { t[3] = Math.max(t[2], last + size * 1.35); last = t[3]; }
+    const spill = Math.max(0, last - h * .97); for (const [m, tx, , ty] of tips) c.fillText(m[0].toUpperCase() + m.slice(1), tx + 12, ty - spill + size * .35);
+    if (b) { c.globalAlpha = 1; c.strokeStyle = c.fillStyle = RED; c.lineWidth = wide ? 7 : 5; const [tx, ty] = line(bot, b); c.beginPath(); c.arc(tx, ty, wide ? 11 : 8, 0, 7); c.fill(); }
+  }
+  return {el: $("#models"), draw, still: 1};
+})();
+
+/* Scroll: each scene follows its own progress with a little weight */
+{
+  const scenes = [film, cast].map(s => ({...s, canvas: s.el.querySelector("canvas"), words: [...s.el.querySelectorAll("[data-in]")], now: null})), board = $("main"), name = $("#name");
+  let dirty = true, prior = performance.now();
+  const frame = time => {
+    const pull = 1 - Math.exp(-(time - prior) / 90); prior = time; let moving = false;
+    if (dirty || scenes.some(s => s.busy)) {
+      for (const s of scenes) {
+        const box = s.el.getBoundingClientRect(), goal = calm ? s.still : clamp(-box.top / (box.height - innerHeight)), before = s.now;
+        s.now = before === null || calm || Math.abs(goal - before) < .0002 ? goal : mix(before, goal, pull); s.busy = s.now !== goal; moving ||= s.busy;
+        if (box.bottom > 0 && box.top < innerHeight && (s.now !== before || dirty)) { s.draw(s.canvas, s.now); captions(s, s.now); }
+      }
+      if (!calm) {
+        const t = ease(1 - board.getBoundingClientRect().top / innerHeight, 0, 1); board.style.transform = t < 1 ? `scale(${mix(.86, 1, t)})` : ""; board.style.borderRadius = t < 1 ? `${mix(48, 0, t)}px` : "";
+        const f = ease(1 - $("footer").getBoundingClientRect().top / innerHeight, .1, 1); name.style.transform = `translateX(${mix(38, 0, f)}vw)`;
+      }
+      dirty = false;
+    }
+    requestAnimationFrame(frame);
   };
-  const mark = () => $$("#steps button").forEach((b, i) => b.setAttribute("aria-current", i === step ? "step" : "false"));
-  const go = (n, on) => { play?.stop(); clearTimeout(timer); step = n; mark();
-    play = tween(n ? Math.min(at, ends[n - 1]) : 0, ends[n], n === 3 ? 2.4 : 1, v => { at = v; draw(); }, "linear", () => { if (on && n < 3) timer = setTimeout(() => go(n + 1, true), 700); }); };
-  const start = () => { if (calm) { at = 30; step = 3; mark(); draw(); } else go(0, true); };
-  const list = () => { $("#steps").innerHTML = [...first, last[kind]].map(s => `<li><button type="button"><b>${s[0]}</b><span>${s[1]}</span></button></li>`).join(""); $$("#steps button").forEach((b, i) => b.onclick = () => go(i)); mark(); };
-  choose($$("[data-kind]"), d => { kind = d.kind; list(); start(); }); list(); onSize(svg, draw); whenSeen(svg, start);
+  const wake = () => dirty = true; addEventListener("scroll", wake, {passive: true}); addEventListener("resize", wake); document.fonts?.ready.then(wake); requestAnimationFrame(frame);
 }
 
-/* Results */
+/* Dashboard */
+const tip = $("#tip"), hide = () => tip.hidden = true; addEventListener("scroll", hide, {passive: true});
+const say = (words, x, y) => { tip.textContent = words; tip.hidden = false; tip.style.transform = `translate(${clamp(x + 12, 8, innerWidth - tip.offsetWidth - 8)}px,${Math.max(8, y - 44)}px)`; };
+const seen = el => { const o = new IntersectionObserver(e => { if (e[0].isIntersecting) { el.classList.add("seen"); o.disconnect(); } }, {threshold: .2}); o.observe(el); };
+const tabs = (id, change) => $$(id + " button").forEach((b, i, all) => b.onclick = () => { all.forEach(o => o.setAttribute("aria-pressed", o === b)); change(b.dataset.v); });
+function count(from, to, ms, draw, done) { let id; if (calm || document.hidden) { draw(to); done?.(); return () => {}; } const t0 = performance.now(), step = t => { const k = clamp((t - t0) / ms); draw(mix(from, to, k)); k < 1 ? id = requestAnimationFrame(step) : done?.(); }; id = requestAnimationFrame(step); return () => cancelAnimationFrame(id); }
 {
-  const {chosen: c, everything: e} = D.stats, rows = [["Profit", s => cash(s.net)], ["Trades", s => s.trades.toLocaleString("en-US")], ["Average trade", s => cash(s.average, 2)], ["Worst drop", s => cash(s.drop)], ["Months that made money", s => `${s.monthsUp} of ${s.months}`], ["Challenges passed", s => pct(s.passRate)]];
-  $("#table tbody").innerHTML = rows.map(([n, f]) => `<tr><th>${n}</th>${[e.early, c.early, e.later, c.later].map(s => `<td>${f(s)}</td>`).join("")}</tr>`).join("");
-  const totals = {}; D.dates.forEach((d, i) => { const k = d.slice(0, 7); totals[k] = (totals[k] || 0) + D.chosen[i]; });
-  const sizes = Object.values(totals).map(Math.abs).sort((a, b) => a - b), limit = sizes[Math.floor(sizes.length * .92)], from = D.dates[CUT].slice(0, 7), grid = $("#months");
-  grid.innerHTML = `<span class="h"></span>${MONTHS.map(m => `<span class="h">${innerWidth < 760 ? m[0] : m}</span>`).join("")}<span class="h t">Year</span>` + [...new Set(D.dates.map(d => d.slice(0, 4)))].map(y => {
-    let sum = 0; const cells = MONTHS.map((m, i) => { const k = `${y}-${String(i + 1).padStart(2, "0")}`, v = totals[k]; sum += v; const share = Math.round(6 + 94 * Math.min(1, Math.abs(v) / limit));
-      return `<span class="m${k >= from ? " post" : ""}" data-tip="${m} ${y}\n${cash(v)}" style="background:color-mix(in srgb,var(${v > 0 ? "--ink" : "--red"}) ${share}%,var(--bg));color:var(${share > 52 ? "--bg" : "--ink"})">${cash(v)}</span>`; });
-    return `<span class="y">${y}</span>${cells.join("")}<span class="t">${cash(sum)}</span>`; }).join("");
-  grid.onpointermove = grid.onpointerdown = e => { const t = e.target.dataset?.tip; t ? showTip(t, e.clientX, e.clientY) : hideTip(); }; grid.onpointerleave = hideTip;
-  whenSeen(grid, () => { if (!calm) M.animate($$("#months .m"), {clipPath: ["inset(100% 0 0 0)", "inset(0% 0 0 0)"]}, {delay: M.stagger(.012), duration: .4, ease: smooth}); });
+  const rows = [["Simulated profit", s => s.net, cash], ["Trades", s => s.trades, v => Math.round(v)], ["Trades won", s => s.winRate, pct], ["Worst drop", s => s.drop, cash], ["Challenges passed", s => s.passRate, pct]], old = rows.map(() => 0);
+  $("#stats").innerHTML = rows.map(r => `<div><dt>${r[0]}</dt><dd></dd></div>`).join("");
+  const from = D.dates[CUT].slice(0, 7), show = part => { $$("#stats dd").forEach((el, i) => { const to = rows[i][1](D.stats.chosen[part]), a = old[i]; old[i] = to; count(0, 1, 700, t => el.textContent = rows[i][2](mix(a, to, 1 - (1 - t) ** 3))); });
+    $$("#months .m").forEach(c => c.classList.toggle("off", part === "early" ? c.dataset.k > from : c.dataset.k < from)); };
+  const sums = {}; D.dates.forEach((d, i) => { const k = d.slice(0, 7); sums[k] = (sums[k] || 0) + D.chosen[i]; });
+  const sizes = Object.values(sums).map(Math.abs).sort((a, b) => a - b), limit = sizes[Math.floor(sizes.length * .92)], grid = $("#months"); let i = 0;
+  grid.innerHTML = `<span class="h"></span>${MONTHS.map(m => `<span class="h">${m[0]}</span>`).join("")}` + [...new Set(D.dates.map(d => d.slice(0, 4)))].map(y => `<span class="y">${y}</span>` + MONTHS.map((m, k) => { const key = `${y}-${String(k + 1).padStart(2, "0")}`, v = sums[key];
+    return `<span class="m" data-k="${key}" data-tip="${m} ${y}  ${cash(v)}" style="--i:${i++};background:color-mix(in srgb,${v > 0 ? "#111" : "#d62f17"} ${Math.round(8 + 92 * Math.min(1, Math.abs(v) / limit))}%,#fff)"></span>`; }).join("")).join("");
+  grid.onpointermove = grid.onpointerdown = e => { const t = e.target.dataset?.tip; t ? say(t, e.clientX, e.clientY) : hide(); }; grid.onpointerleave = hide;
+  seen(grid); tabs("#period", show); show("later");
 }
-
-/* Every trade, sorting itself */
 {
-  const canvas = $("#bars"), all = D.trades.map(([i, side]) => ({i, side, pnl: D.chosen[i]})), n = all.length, rank = [];
-  [...all.keys()].sort((a, b) => all[a].pnl - all[b].pnl).forEach((k, i) => rank[k] = i);
-  const best = later => all.filter(t => t.i >= CUT === later).sort((a, b) => b.pnl - a.pnl), tops = [best(false), best(true)], high = Math.max(...all.map(t => t.pnl)), low = Math.min(...all.map(t => t.pnl));
-  let mix = 1, gone = new Set(), hover = -1;
-  const draw = () => {
-    const w = canvas.clientWidth, h = canvas.clientHeight, r = devicePixelRatio || 1, c = canvas.getContext("2d"), y = v => 4 + (high - v) / (high - low) * (h - 8), thick = w / n;
-    canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); c.scale(r, r);
-    const ink = colour(canvas, "--ink"), red = colour(canvas, "--red");
-    all.forEach((t, k) => { const x = (k * (1 - mix) + rank[k] * mix) * thick, a = y(0), b = y(t.pnl); c.globalAlpha = gone.has(t) ? .14 : k === hover ? .5 : 1; c.fillStyle = t.pnl > 0 ? ink : red; c.fillRect(x, Math.min(a, b), thick + (mix === 1 ? .4 : 0), Math.max(1, Math.abs(a - b))); });
-    c.globalAlpha = 1; c.fillStyle = ink; c.font = "15px Archivo,sans-serif"; if (mix === 1) { c.fillText("717 losses", 0, y(0) - 10); c.textAlign = "right"; c.fillText("249 wins", w * .74 - 12, y(0) - 10); }
-  };
-  onSize(canvas, draw); document.fonts?.ready.then(draw); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
-  whenSeen(canvas, () => { if (!calm) { mix = 0; draw(); setTimeout(() => tween(0, 1, 2.4, v => { mix = v; draw(); }, [.6, 0, .2, 1]), 500); } });
-  canvas.onpointermove = e => { hover = rank.indexOf(clamp(Math.floor(e.offsetX / canvas.clientWidth * n), 0, n - 1)); const t = all[hover]; draw(); showTip(`${day(D.dates[t.i])}\n${t.side > 0 ? "Long" : "Short"}, ${cash(t.pnl)}`, e.clientX, e.clientY); };
-  canvas.onpointerleave = () => { hover = -1; hideTip(); draw(); };
-  const less = () => { const k = +$("#cut").value; gone = new Set(tops.flatMap(t => t.slice(0, k))); $("#cutN").textContent = k;
-    tops.forEach((t, i) => { const v = t.slice(k).reduce((s, x) => s + x.pnl, 0), el = $(i ? "#cutLater" : "#cutEarly"); el.textContent = cash(v); el.className = v < 0 ? "loss" : ""; }); draw(); };
-  $("#cut").oninput = less; less();
-}
-
-/* Models */
-{
-  const about = {"average of all": ["The bot", "The average of the seven below.", ""], "linear": ["Linear", "Adds up the facts, each with its own weight.", "RidgeCV"], "boosted trees": ["Boosted trees", "Small trees, each fixing the last one's mistakes.", "HistGradientBoostingRegressor"],
-    "random forest": ["Random forest", "200 trees, each shown a different slice of the past.", "RandomForestRegressor"], "extra trees": ["Extra trees", "A forest that also splits at random.", "ExtraTreesRegressor"], "nearest neighbours": ["Nearest neighbours", "Finds the 100 most similar past breakouts.", "KNeighborsRegressor"],
-    "support vectors": ["Support vectors", "Took about five trades in six years. Its low predictions pull the average down, so the bot skips more days.", "SVR"], "neural network": ["Neural network", "Eight tiny networks, averaged.", "MLPRegressor"]};
-  const names = Object.keys(D.models).sort((a, b) => (b === D.best.model) - (a === D.best.model)), scale = v => clamp(v / 80 * 100, 0, 100), old = {};
-  $("#rows").innerHTML = names.map((m, i) => `<div class="row${i ? "" : " first"}"><p><b>${about[m][0]}</b>${about[m][1]} <code>${about[m][2]}</code></p><div class="plot" data-m="${m}"></div></div>`).join("");
-  const show = (k, fresh) => $$(".plot").forEach(el => {
-    const {early, later} = D.models[el.dataset.m][k];
-    if (early.trades < 50) { el.innerHTML = "<u>Too few trades to judge</u>"; return; }
-    el.innerHTML = "<i></i><em></em><em></em><span></span>"; const [line, a, b, label] = el.children, from = fresh ? [0, 0] : old[el.dataset.m] || [0, 0], to = [early.average, later.average]; old[el.dataset.m] = to;
-    label.textContent = cash(to[1], 2); label.title = `${later.trades} later trades`;
-    const near = Math.abs(scale(to[0]) - scale(to[1])) < 4;
-    tween(0, 1, 1.1, t => { const [p, q] = [0, 1].map(i => scale(from[i] + (to[i] - from[i]) * t)); a.style.left = p + "%"; b.style.left = q + "%"; label.style.left = q + "%"; line.style.left = Math.min(p, q) + "%"; line.style.width = Math.abs(p - q) + "%"; a.style.zIndex = near ? 0 : 1; });
-  });
-  choose($$("#keep button"), d => show(+d.v)); show(0); whenSeen($("#rows"), () => show($$("#keep button").findIndex(b => b.getAttribute("aria-pressed") === "true"), true));
+  const names = Object.keys(D.models).sort((a, b) => (b === D.best.model) - (a === D.best.model));
+  $("#rows").innerHTML = names.map(m => `<div class="row"><span>${m === D.best.model ? "Average of all" : m[0].toUpperCase() + m.slice(1)}</span><div class="plot"><i></i><em></em></div></div>`).join("");
+  const show = k => $$("#rows .plot").forEach((el, i) => { const v = D.models[names[i]][k].later, few = v.trades < 50; el.style.setProperty("--v", few ? 0 : clamp(v.average / 70)); el.querySelector("em").textContent = few ? "5 trades" : cash(v.average); });
+  tabs("#keep", show); show(0); seen($("#rows"));
+  const s = D.stats.chosen.later;
+  $("#doubts tbody").innerHTML = [["Average later trade, 95% range", `${cash(s.low, 2)} to ${cash(s.high, 2)}`], ["Later profit if slippage doubles to 2c", cash(D.costs[1].later)], [`Chance of a fluke this good in ${D.versions} tries`, (D.luck * 100).toFixed(1) + "%"], ["My first model on the same later days", "$1,863"], ["Live paper sessions so far", "0"]].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
 
 /* Prop firm challenge, the same rules as src/orb/challenge.py */
@@ -154,28 +162,18 @@ addEventListener("scroll", hideTip, {passive: true});
     }
     return {end: "Unfinished", path};
   };
-  const all = D.dates.map((_, i) => attempt(i)), svg = $("#sim"), strip = $("#strip"), input = $("#start"); input.max = N - 1;
-  let at = Math.floor(N * .62), shown = 1, play;
+  const all = D.dates.map((_, i) => attempt(i)), svg = $("#sim"), strip = $("#strip"), input = $("#start"); input.max = N - 1; let at = Math.floor(N * .78), shown = 1, stop;
   const draw = () => {
-    const w = svg.clientWidth, h = svg.clientHeight, {path, end} = all[at], top = Math.max(3300, ...path.map(s => Math.max(s.p, s.goal))) * 1.08, y = v => h - 4 - (v + 2300) / (top + 2300) * (h - 8);
-    const count = Math.max(1, path.length - 1), x = i => i / count * (w - 12), upto = shown * count, whole = Math.floor(upto), pts = path.slice(0, whole + 1).map((s, i) => [x(i), y(s.p)]);
-    if (whole < count) { const a = path[whole], b = path[whole + 1]; pts.push([x(upto), y(a.p + (b.p - a.p) * (upto - whole))]); }
+    const w = svg.clientWidth, h = svg.clientHeight, {path, end} = all[at], top = Math.max(3300, ...path.map(s => Math.max(s.p, s.goal))) * 1.1, y = v => h - 2 - (v + 2200) / (top + 2200) * (h - 4), many = Math.max(1, path.length - 1), x = i => i / many * (w - 10);
+    const upto = shown * many, k = Math.floor(upto), pts = path.slice(0, k + 1).map((s, i) => [x(i), y(s.p)]); if (k < many) pts.push([x(upto), y(mix(path[k].p, path[k + 1].p, upto - k))]);
     const stair = key => path.map((s, i) => `${i ? `H${x(i).toFixed(1)}V` : "M0 "}${y(s[key]).toFixed(1)}`).join(""), tail = pts.at(-1);
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    svg.innerHTML = `<path d="${stair("floor")}V${h}H0Z" fill="var(--red)" fill-opacity=".28"/><path d="${stair("floor")}" fill="none" stroke="var(--red)" stroke-width="2"/><path d="${stair("goal")}" fill="none" stroke="#fff" stroke-width="2"/><line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--faint)"/>
-      ${text(0, y(path[0].goal) - 10, "Target, $3,000")}${text(6, h - 10, "Loss limit, follows your best balance")}
-      <path d="${pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("")}" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><circle cx="${tail[0]}" cy="${tail[1]}" r="8" fill="${shown === 1 && end === "Failed" ? "var(--red)" : "#fff"}"/>`;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.innerHTML = `<path d="${stair("floor")}V${h}H0Z" fill="#d62f17" fill-opacity=".14"/><path d="${stair("floor")}" fill="none" stroke="#d62f17" stroke-width="2"/><path d="${stair("goal")}" fill="none" stroke="#111" stroke-width="1.5"/><g font-size="14" stroke="#fff" stroke-width="4" paint-order="stroke"><text x="0" y="${y(Math.max(...path.map(s => s.goal))) - 7}">Target</text><text x="${w - 10}" y="${h - 8}" text-anchor="end" stroke="none">Loss limit</text></g>
+      <path d="${pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("")}" fill="none" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/><circle cx="${tail[0]}" cy="${tail[1]}" r="7" fill="${end === "Failed" ? "#d62f17" : "#111"}"/>`;
   };
-  const band = () => { const c = strip.getContext("2d"), r = devicePixelRatio || 1, w = strip.clientWidth, h = strip.clientHeight; strip.width = w * r; strip.height = h * r; c.scale(r, r); all.forEach((a, i) => { c.fillStyle = {Passed: "#fff", Failed: "#ff4a2e", Unfinished: "#555"}[a.end]; c.fillRect(i / N * w, 0, w / N + .6, h); }); };
-  const words = done => { const {end, path} = all[at], days = path.length - 1, many = `${days} trading day${days > 1 ? "s" : ""}`; $("#simDate").textContent = `Started ${day(D.dates[at])}`; $("#simResult").textContent = done ? end : "…"; $("#simResult").className = done && end === "Failed" ? "loss" : "";
-    $("#simText").textContent = !done ? "" : {Passed: `Made ${cash(path.at(-1).p)} in ${many}.`, Failed: `Hit the loss limit after ${many}.`, Unfinished: "The data runs out before it finishes."}[end]; };
-  const go = (i, move) => { play?.stop(); at = i; input.value = i; if (!move) { shown = 1; words(true); draw(); return; } shown = 0; words(false); play = tween(0, 1, 2.4, v => { shown = v; draw(); }, "linear", () => { shown = 1; words(true); draw(); }); };
-  input.oninput = () => go(+input.value); strip.onclick = e => go(clamp(Math.floor(e.offsetX / strip.clientWidth * N), 0, N - 1), true); $("#random").onclick = () => go(Math.floor(Math.random() * N), true);
-  $("#tally").textContent = `${pct(D.stats.chosen.early.passRate)} of finished attempts passed on the days used to choose, and ${pct(D.stats.chosen.later.passRate)} on the later days.`;
-  go(at); onSize(svg, draw); onSize(strip, band); whenSeen(svg, () => go(at, true));
+  const band = () => { const {c, w, h} = sized(strip); all.forEach((a, i) => { c.fillStyle = {Passed: "#111", Failed: "#d62f17", Unfinished: "#bbb"}[a.end]; c.fillRect(i / N * w, 0, w / N + .6, h); }); };
+  const go = (i, play) => { stop?.(); at = +i; const {end, path} = all[at], days = path.length - 1; $("#result").textContent = end; $("#result").style.color = end === "Failed" ? "#d62f17" : ""; $("#detail").textContent = `${day(D.dates[at])}, ${days} day${days > 1 ? "s" : ""}`;
+    if (play) stop = count(0, 1, 1600, v => { shown = v; draw(); }); else { shown = 1; draw(); } };
+  input.value = at; input.oninput = () => go(input.value); new ResizeObserver(() => { draw(); band(); }).observe(svg);
+  go(at); const o = new IntersectionObserver(e => { if (e[0].isIntersecting) { o.disconnect(); go(at, true); } }, {threshold: .5}); o.observe(svg);
 }
-
-$("#costs").textContent = `At ${D.costs[1].cents} cents, the $${D.costs[0].later.toLocaleString("en-US")} from the later days becomes ${cash(D.costs[1].later)}.`;
-$("#luck").textContent = (D.luck * 100).toFixed(1) + "%"; $("#chance").textContent = (D.random * 100).toFixed(1) + "%";
-$("#tools tbody").innerHTML = [["scikit-learn", "All seven models. Made for small tables of data like this."], ["NumPy", "Averaging the models and the luck checks."], ["Alpaca API", "Free price history and paper trading."], ["exchange-calendars", "Holidays and early closes."], ["pytest", "Tests, including a fake broker."], ["Motion", "The animation on this page. The charts are hand-written SVG and canvas."]].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }

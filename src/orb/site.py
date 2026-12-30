@@ -5,6 +5,7 @@ Only the bot's own trades and scores are written, never market prices.
 
 import json
 from dataclasses import replace
+from itertools import accumulate
 from pathlib import Path
 
 from orb.backtest import DayResult, summarise
@@ -15,6 +16,7 @@ from orb.market import Contract
 from orb.strategy import Settings
 
 SLIPPAGE = (1, 2, 3)  # cents a share on QQQ
+EVERY = 6  # days between points on the model curves
 
 
 def _stats(results: list[DayResult]) -> dict:
@@ -46,6 +48,12 @@ def build(days, split: int, contract: Contract, base: Settings, **options) -> di
                 part: {"average": round(sum(p) / len(p), 2) if p else 0, "trades": round(len(p) / len(found.plain))}
                 for part, p in zip(("early", "later"), traded)}})
 
+    # Each model's running total under the chosen settings, thinned out for drawing.
+    curves = {}
+    for name in models:
+        total = list(accumulate(r.pnl for r in found.versions[Version(name, best.keep, best.settings)]))
+        curves[name] = [round(v) for v in [0, *total[EVERY - 1:-1:EVERY], total[-1]]]
+
     costs = []
     for ticks in SLIPPAGE:  # the same version throughout, retrained on the dearer trades
         settings = replace(best.settings, slippage_ticks=ticks)
@@ -63,7 +71,7 @@ def build(days, split: int, contract: Contract, base: Settings, **options) -> di
         "everything": [round(r.pnl, 2) for r in everything],
         "trades": [[i, r.trade.side] for i, r in enumerate(chosen) if r.trade],
         "stats": {"chosen": _pair(chosen, cut), "everything": _pair(everything, cut)},
-        "models": models, "costs": costs,
+        "curves": curves, "models": models, "costs": costs,
         "luck": round(luck_check(list(early.values())), 4), "random": round(random_picks(chosen[cut:], everything[cut:]), 4),
     }
 

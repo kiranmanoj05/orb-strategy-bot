@@ -11,8 +11,7 @@ test. My second is much pickier and did far better, but I still wouldn't put rea
 
 ![Profit for every month, 2019 to 2026](docs/comparison.svg)
 
-There's also an animated [results page](docs/index.html). Download the repo and open it in a browser to replay
-eight years of trades, compare the models or start a prop challenge on any day.
+There's also an animated [results page](docs/index.html). Download the repo, open it in a browser and scroll.
 
 ## How I got here
 
@@ -143,6 +142,6 @@ This is a research project, not financial advice.
 | `features.py`, `compare.py` | What the models see, and how they're compared |
 | `paper.py` | Paper trading |
 | `charts.py`, `report.py`, `cli.py` | Charts and commands |
-| `site.py`, `docs/` | The results page, animated with [Motion](https://motion.dev) |
+| `site.py`, `docs/` | The results page, in plain JavaScript |
 
 I built this with help from [Claude Code](https://claude.com/claude-code).

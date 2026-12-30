@@ -20,6 +20,8 @@ def test_dashboard_numbers_agree_with_each_other(tmp_path):
     assert stats["later"]["net"] == round(sum(content["chosen"][cut:]))
     assert stats["early"]["trades"] + stats["later"]["trades"] == len(content["trades"])
     assert content["versions"] == len(KEEP)
+    assert content["curves"]["linear"][0] == 0
+    assert content["curves"]["linear"][-1] == round(sum(content["chosen"]))
     assert [c["cents"] for c in content["costs"]] == list(SLIPPAGE)
     assert content["costs"][0]["later"] == stats["later"]["net"]  # the headline uses the first level
 
