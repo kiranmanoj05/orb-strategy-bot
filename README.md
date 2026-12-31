@@ -118,6 +118,9 @@ orb paper QQQ --model results/selective.joblib --dry-run   # only watch
 orb paper QQQ --model results/selective.joblib             # place paper trades
 ```
 
+Add `--days mwf` to trade only Monday, Wednesday and Friday, or `--days tth` for Tuesday and Thursday.
+Without it, the bot can trade every day. `orb test` takes the same option.
+
 Each trade has a stop held by Alpaca. If the bot crashes, run the same command and it carries on
 without entering twice. It closes everything five minutes before the market does.
 

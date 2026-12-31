@@ -18,7 +18,7 @@ from orb.alpaca import Alpaca, AlpacaError
 from orb.data import _ticks
 from orb.features import LOOKBACK, NAMES, features
 from orb.market import NEW_YORK, Bar, Contract, Day, session
-from orb.strategy import Settings, find_signals, position_size
+from orb.strategy import DAYS, Settings, find_signals, position_size
 
 FRESH = timedelta(seconds=90)  # never chase an older breakout
 EVERY = 10  # seconds between checks
@@ -96,7 +96,8 @@ class PaperDay:
         if hours is None or now >= hours[0] + timedelta(minutes=hours[1]):
             self.log("US market is closed for today.")
             return True
-        if now < hours[0]:
+        resting = today.weekday() not in DAYS[self.plan.settings.days]
+        if now < hours[0] and not resting:
             self.log("Waiting for the market to open at 09:30 New York time.")
             return False
 
@@ -105,6 +106,9 @@ class PaperDay:
         flatten = now >= hours[0] + timedelta(minutes=hours[1] - self.plan.settings.flatten_before_close)
         if entry:
             return self._manage(name, flatten, now)
+        if resting:
+            self.log(f"No trade today: {today:%A} isn't one of your trading days.")
+            return True
         if flatten:
             self.log("No trade today.")
             return True

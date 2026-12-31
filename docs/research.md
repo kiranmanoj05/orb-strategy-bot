@@ -77,6 +77,29 @@ These were read as search summaries, not in full.
 I made one change: the auto picker, which re-chooses a version every six months, needs at least 30
 past trades before it can judge one.
 
+**Targets, checked afterwards:** I reran the average of all seven with five targets, on development
+days only, with the 5 minute range and midpoint stop. The bot already used 10R, so nothing changed.
+
+| Target | Trades | Won | Profit | Every breakout, no model |
+|---|---|---|---|---|
+| 1R | 282 | 52% | $1,925 | -$16,771 |
+| 2R | 46 | 37% | $794 | -$4,421 |
+| 3R | 129 | 29% | $2,170 | -$2,070 |
+| 5R | 398 | 26% | $21,124 | $17,617 |
+| 10R | 687 | 25% | $46,415 | $37,243 |
+
+**Weekdays, also checked afterwards:** the bot can be limited to Monday, Wednesday and Friday, or to
+Tuesday and Thursday. The models still learn from every day.
+
+| Days | Before Oct 2024 | Average trade | After | Average trade |
+|---|---|---|---|---|
+| Every day | $46,415 | $67.56 | $16,012 | $57.39 |
+| Mon, Wed, Fri | $30,122 | $74.19 | $12,522 | $75.43 |
+| Tue, Thu | $16,293 | $57.98 | $3,490 | $30.88 |
+
+Shuffling the weekdays gives a gap in average trade at least this big 48% of the time, so this isn't
+evidence that some days are better. Every day stays the default.
+
 **A quirk worth knowing:** the support vector model predicts the typical trade, which loses, so it
 almost never trades. In the average it acts as a pessimist and raises the bar for the others. That
 is a large part of why the average is selective.

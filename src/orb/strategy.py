@@ -5,6 +5,9 @@ from typing import NamedTuple
 
 from orb.market import Contract, Day
 
+DAYS = {"all": (0, 1, 2, 3, 4), "mwf": (0, 2, 4), "tth": (1, 3)}  # Monday is 0
+DAY_NAMES = {"all": "Every day", "mwf": "Mon, Wed, Fri", "tth": "Tue, Thu"}
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -17,12 +20,15 @@ class Settings:
     risk_dollars: float = 250.0
     fee_per_side: float = 0.75  # dollars per contract; an assumption, check your broker
     slippage_ticks: int = 1  # per market or stop order
+    days: str = "all"  # which weekdays may be traded, from DAYS
 
     def __post_init__(self):
         if self.range_minutes not in (5, 15, 30):
             raise ValueError("range must be 5, 15 or 30 minutes")
         if self.stop not in ("midpoint", "opposite") or self.direction not in ("both", "long", "short"):
             raise ValueError("unknown stop or direction")
+        if self.days not in DAYS:
+            raise ValueError(f"days must be one of {', '.join(DAYS)}")
         if self.target_r <= 0 or self.risk_dollars <= 0 or self.fee_per_side < 0 or self.slippage_ticks < 0:
             raise ValueError("target and risk must be positive; costs cannot be negative")
 

@@ -7,23 +7,23 @@
 <meta name="description" content="A trading bot that averages seven machine learning models, tested on eight years of QQQ prices.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Pixelify+Sans:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><a href="#top">Kiran Manoj</a><span><a href="#dashboard">Dashboard</a><a href="https://github.com/kiranmanoj05/orb-trading-system">Code</a></span></nav>
+<nav><a href="#top" id="logo">Kiran Manoj</a><span><a href="#about">About</a><a href="#dashboard">Dashboard</a><a href="#how">How it works</a><a href="https://github.com/kiranmanoj05/orb-trading-system">Code</a></span></nav>
 
 <section class="scene" id="top" style="--long:9">
   <div class="stage">
     <canvas role="img" aria-label="One trade plays out, then joins all 966 trades the bot made. Its simulated profit reaches $62,427. 717 trades lost and 249 won. Without its 20 best trades the later period loses $12,607."></canvas>
     <h1 data-in="-1" data-out=".03">I built a trading&nbsp;bot</h1>
-    <p data-in=".046" data-out=".1">Five minutes set the range</p>
-    <p data-in=".116" data-out=".18">Price breaks out</p>
-    <p data-in=".196" data-out=".28">Hold until the close</p>
+    <p data-in=".046" data-out=".09">Five minutes set the range</p>
+    <p data-in=".122" data-out=".165">Price breaks out</p>
+    <p data-in=".176" data-out=".285">Hold until the close</p>
     <p data-in=".33" data-out=".405">966 trades</p>
     <p data-in=".425" data-out=".655"><span id="money">$0</span><small id="when"></small></p>
-    <p data-in=".69" data-out=".775"><span class="red">717 lost</span><br>249 won</p>
-    <p data-in=".81" data-out="2"><span id="left">$16,012</span><small id="without"></small></p>
+    <p data-in=".69" data-out=".775"><span class="red">717 lost</span><br><span class="green">249 won</span></p>
+    <p data-in=".81" data-out="2"><span id="left" class="green">$16,012</span><small id="without"></small></p>
   </div>
 </section>
 
@@ -35,22 +35,154 @@
   </div>
 </section>
 
+<section id="about">
+  <h2>What this is</h2>
+  <p>I was learning about prop firms, which give you a funded trading account if you pass a challenge. People sell bots that claim to pass them. I wanted to know if that could really work, so I built my own and tested it.</p>
+  <p>It trades QQQ, a fund that follows the Nasdaq 100. It marks the high and low of the first five minutes after the US market opens. If the price breaks out of that range before 11:00, seven machine learning models predict how the trade will go. The bot takes it if their average predicts a profit.</p>
+  <p>The results come from replaying real one-minute prices from 2016 to 2026. Every six months the models retrain on all the days so far, then trade the next six months without having seen them. My first version did badly on the test years, so this is my second try at them.</p>
+  <dl id="split"><div><dt>Training only</dt><dd>2016 to 2018</dd></div><div><dt>Picking the settings</dt><dd>2019 to Oct 2024</dd></div><div><dt>Test</dt><dd>Oct 2024 to Dec 2026</dd></div></dl>
+  <p>It hasn't traded real money. Most trades lose, and the profit comes from a few big winners. Next I want to see if it holds up in paper trading.</p>
+</section>
+
 <main id="dashboard">
-  <header><h2>Dashboard</h2><div class="tabs" id="period"><button type="button" aria-pressed="false" data-v="early">Before Oct 2024</button><button type="button" aria-pressed="true" data-v="later">After</button></div></header>
+  <header><h2>Dashboard</h2><div class="picks"><div class="tabs" id="week" role="group" aria-label="Trading days"><button type="button" aria-pressed="true" data-v="all">Every day</button><button type="button" aria-pressed="false" data-v="mwf">Mon Wed Fri</button><button type="button" aria-pressed="false" data-v="tth">Tue Thu</button></div><div class="tabs" id="period" role="group" aria-label="Period"><button type="button" aria-pressed="false" data-v="early">Before Oct 2024</button><button type="button" aria-pressed="true" data-v="later">After</button></div></div></header>
   <dl id="stats"></dl>
+  <section id="plan"><h3>Strategy</h3><dl id="strategy"></dl></section>
   <div class="panels">
-    <section><h3>Months</h3><div id="months"></div></section>
-    <section><h3>Prop firm challenge</h3><div class="result"><b id="result"></b><span id="detail"></span></div><svg id="sim" role="img" aria-label="Challenge balance between the $3,000 target and the loss limit"></svg><canvas id="strip" role="img" aria-label="Every start date. Black passed, red failed."></canvas><input id="start" type="range" min="0" aria-label="Start date"></section>
-    <section><h3>Average trade by model, after Oct 2024</h3><div class="tabs" id="keep"><button type="button" aria-pressed="true" data-v="0">All</button><button type="button" aria-pressed="false" data-v="1">Best 50%</button><button type="button" aria-pressed="false" data-v="2">25%</button><button type="button" aria-pressed="false" data-v="3">10%</button></div><div id="rows"></div></section>
-    <section><h3>Still unproven</h3><table id="doubts"><tbody></tbody></table></section>
+    <section><h3>Months<small>Darker means bigger</small></h3><div id="months"></div></section>
+    <section><h3>Prop firm challenge</h3><div class="result"><b id="result"></b><span id="detail"></span></div><svg id="sim" role="img" aria-label="Challenge balance between the $3,000 target and the loss limit"></svg><canvas id="strip" role="img" aria-label="Every start date. Green passed, red failed."></canvas><input id="start" type="range" min="0" aria-label="Start date"></section>
+    <section><h3>Every day after Oct 2024, by model</h3><div class="tabs" id="keep"><button type="button" aria-pressed="true" data-v="0">All</button><button type="button" aria-pressed="false" data-v="1">Best 50%</button><button type="button" aria-pressed="false" data-v="2">25%</button><button type="button" aria-pressed="false" data-v="3">10%</button></div><div id="rows"></div></section>
+    <section><h3>Risk to reward</h3><table id="targets"><thead><tr><th>Target</th><th>Trades</th><th>Won</th><th>Profit</th></tr></thead><tbody></tbody></table></section>
   </div>
+  <section id="why"><h3>Why I don't trust it yet</h3><dl id="doubts"></dl></section>
 </main>
+
+<section id="how">
+  <h2>How it works</h2>
+  <p>The technical side, for anyone who wants it. The full code is on <a href="https://github.com/kiranmanoj05/orb-trading-system">GitHub</a>.</p>
+
+  <details open><summary>The trading rules</summary><div>
+    <p>Each day is a list of one-minute bars, counted from 9:30 New York time. The first five set the range. A breakout only counts when a later minute closes outside it. Touching the edge isn't enough.</p>
+<pre><code>opening = [b for b in day.bars if b.minute &lt; settings.range_minutes]
+high, low = max(b.high for b in opening), min(b.low for b in opening)
+...
+side = 1 if bar.close &gt; high else -1 if bar.close &lt; low else 0</code></pre>
+    <p>A close above the range means buy, and a close below means short. The stop goes in the middle of the range. The number of shares is set so that hitting the stop should lose no more than $250, with a cap of $100,000 so the bot never borrows to buy.</p>
+    <p>If the models turn down the first breakout, the bot can still take one on the other side. It makes one trade a day at most.</p>
+  </div></details>
+
+  <details><summary>The price data</summary><div>
+    <p>I used one-minute QQQ prices from Alpaca, from January 2016 to December 2026. They cover every US exchange and are adjusted for share splits.</p>
+    <p>Only normal market hours count. The exchange-calendars library handles holidays, early closes and clock changes. I skip any day with a gap in its first 30 minutes or more than 5 missing minutes. Prices are stored as whole cents, so the maths has no rounding errors.</p>
+  </div></details>
+
+  <details><summary>What the models see</summary><div>
+    <p>At the moment of a breakout, each model gets the same 12 numbers. Distances are divided by the average daily range of the last 20 days, so 2016 and 2026 can be compared.</p>
+    <table><tbody>
+      <tr><td>Breakout</td><td>Long or short, minutes since the open, how far price closed past the range, volume of that minute</td></tr>
+      <tr><td>Opening range</td><td>Its width, its volume against the last 14 days, how far price moved during it</td></tr>
+      <tr><td>Today so far</td><td>The overnight gap, distance from the average traded price (VWAP)</td></tr>
+      <tr><td>Recent days</td><td>Yesterday's move, yesterday's close against its 20-day average, whether the market is getting calmer or wilder</td></tr>
+    </tbody></table>
+  </div></details>
+
+  <details><summary>The seven models</summary><div>
+    <p>All seven come from scikit-learn. They learn from past breakouts and what happened next.</p>
+    <table><thead><tr><th>Model</th><th>How it works</th><th>My settings</th></tr></thead><tbody>
+      <tr><td>Linear<code>RidgeCV</code></td><td>Gives each number a weight and adds them up. A penalty keeps the weights small.</td><td>Picks from 11 penalties</td></tr>
+      <tr><td>Boosted trees<code>HistGradientBoostingRegressor</code></td><td>Builds small decision trees one after another. Each one corrects the errors left by the last.</td><td>120 trees, 2 levels deep</td></tr>
+      <tr><td>Random forest<code>RandomForestRegressor</code></td><td>Grows many trees on random samples of the trades and averages them.</td><td>200 trees, 4 levels deep</td></tr>
+      <tr><td>Extra trees<code>ExtraTreesRegressor</code></td><td>Like a random forest, but the split points are picked at random too.</td><td>200 trees, 4 levels deep</td></tr>
+      <tr><td>Nearest neighbours<code>KNeighborsRegressor</code></td><td>Finds the most similar past breakouts and averages how they turned out.</td><td>100 neighbours</td></tr>
+      <tr><td>Support vectors<code>SVR</code></td><td>Fits a smooth curve and ignores small errors. It expects most trades to lose, so it makes the average more cautious.</td><td>C 0.1, epsilon 0.1</td></tr>
+      <tr><td>Neural network<code>MLPRegressor</code></td><td>Layers of simple units learn combinations of the 12 numbers.</td><td>8 networks averaged, 8 hidden units each</td></tr>
+    </tbody></table>
+    <p>They're all small on purpose. There are only a few thousand breakouts to learn from, and a bigger model would memorise them.</p>
+  </div></details>
+
+  <details><summary>Why these seven</summary><div>
+    <p>Three papers shaped the list.</p>
+    <table><thead><tr><th>Paper</th><th>What it found</th><th>What I took from it</th></tr></thead><tbody>
+      <tr><td><a href="https://ideas.repec.org/p/zbw/iwqwdp/032016.html">Krauss, Do and Huck</a></td><td>Tested boosted trees, random forests, deep neural networks and a mix of all three on S&amp;P 500 stocks. The mix made strong returns before costs, though profits shrank in later years.</td><td>All three types, and averaging them</td></tr>
+      <tr><td><a href="https://www.nber.org/papers/w25398">Gu, Kelly and Xiu</a></td><td>Compared machine learning methods for predicting market returns. Trees and neural networks did best.</td><td>Both types</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2207.08815">Grinsztajn and others</a></td><td>On tables of around 10,000 rows, tree models still beat deep learning.</td><td>Three tree models, and only a small neural network</td></tr>
+    </tbody></table>
+    <p>The linear model is my baseline. If a complicated model can't beat a simple one, it isn't worth having. It turned out to make more than any of the other six over the full eight years.</p>
+    <p>Nearest neighbours and support vectors work very differently from trees, so I expected them to make different mistakes. That matters when you average. This part was my own reasoning, not from a paper.</p>
+    <p>I left out large deep learning models because they need far more examples than one or two breakouts a day. None of these papers tested opening range breakouts, so they gave me a starting point, not an answer.</p>
+  </div></details>
+
+  <details><summary>How the bot decides</summary><div>
+    <p>The models don't predict win or lose. They predict profit after costs, divided by the $250 at risk. Most trades lose, so a model built to win often could easily earn less.</p>
+<pre><code>return np.mean([m.predict(np.asarray(rows)) for m in self.models], axis=0) - self.bar</code></pre>
+    <p>The bot averages the seven predictions and trades if the answer is above zero. I also tested stricter versions that only took the best 50%, 25% or 10% of breakouts. The version I picked takes anything it expects to profit from, so its bar is zero.</p>
+  </div></details>
+
+  <details><summary>Training and testing</summary><div>
+    <p>I used walk-forward testing. The models train on every day so far, predict the next 126 trading days (about six months), then retrain and move on.</p>
+<pre><code>for start in range(FIRST_SCORE, int(day.max()) + 1, STEP):
+    past, block = day &lt; start, (day &gt;= start) &amp; (day &lt; start + STEP)
+    if block.any():
+        out[block] = LEARNERS[name]().fit(x[past], y[past]).predict(x[block])</code></pre>
+    <p>I compared 128 versions on the days up to October 2024: seven models and their average, four levels of strictness, two range lengths and two stop positions. The most recent 20% of days had no say in which one won.</p>
+    <p>One of my tests changes future prices and checks that no earlier decision moves. If it fails, the bot has been peeking.</p>
+  </div></details>
+
+  <details><summary>Costs and fills</summary><div>
+    <p>When the backtest has to guess, it guesses against me.</p>
+    <ul>
+      <li>It enters at the next minute's opening price, never the price that gave the signal.</li>
+      <li>It loses 1 cent a share to slippage going in, and again at the stop or the close.</li>
+      <li>If one minute hits both the stop and the target, it counts as a loss.</li>
+      <li>If price jumps past the stop, it gets the worse price.</li>
+      <li>Price has to go through the target. Touching it doesn't count.</li>
+    </ul>
+    <p>It doesn't include fees for borrowing shares to short.</p>
+  </div></details>
+
+  <details><summary>Checking for luck</summary><div>
+    <p>If you try 128 versions, one will look good by accident. White's Reality Check removes every version's average profit, reshuffles the days in blocks of ten, and sees how often the best one still looks as good as mine. On the days up to October 2024, that happened 2.5% of the time.</p>
+    <p>I also picked the same number of breakouts at random on the test days, 5,000 times. Random picks did as well 0.2% of the time.</p>
+    <p>Those are good signs, but not proof. The test days had already been used once, to judge my first version.</p>
+  </div></details>
+
+  <details><summary>The prop firm challenge</summary><div>
+    <p>I copied the rules of Topstep's $50,000 challenge, as they were in December 2026:</p>
+    <ul>
+      <li>Make $3,000 before losing $2,000.</li>
+      <li>The loss limit follows your best end-of-day balance up, then stops at the starting balance.</li>
+      <li>Losing $1,000 in a day ends that day.</li>
+      <li>One day can't be more than 55% of the target. If it is, the target goes up.</li>
+    </ul>
+    <p>A new attempt starts on every trading day, so neighbouring attempts share most of their trades. Topstep trades futures and I tested on QQQ, so treat the pass rate as a guide.</p>
+    <p>On random prices, where no strategy can work, about 21% of finished attempts still passed. One pass proves very little.</p>
+  </div></details>
+
+  <details><summary>The paper trading bot</summary><div>
+    <p>Every ten seconds the bot asks Alpaca what orders and positions exist, then works out the next step from that. It doesn't rely on its own memory, so a crash or restart can't make it lose track of a trade.</p>
+    <p>Each day's order has a fixed name, such as orb-QQQ-2026-12-28, and Alpaca rejects a repeat. That stops it entering twice. Alpaca also holds the stop and target, so they still work if my computer doesn't.</p>
+    <p>The real-money address isn't in the code. So far it has only run against a fake broker in my tests.</p>
+  </div></details>
+
+  <details><summary>Libraries and tools</summary><div>
+    <table><tbody>
+      <tr><td>Python</td><td>Everything except this page</td></tr>
+      <tr><td>scikit-learn</td><td>The seven models</td></tr>
+      <tr><td>NumPy</td><td>Averaging predictions and the luck checks</td></tr>
+      <tr><td>exchange-calendars</td><td>Market hours and holidays</td></tr>
+      <tr><td>joblib</td><td>Saving the trained models</td></tr>
+      <tr><td>pytest</td><td>74 tests</td></tr>
+      <tr><td>Alpaca</td><td>Prices and the paper account, through its web API</td></tr>
+      <tr><td>JavaScript</td><td>This page, with no libraries</td></tr>
+    </tbody></table>
+  </div></details>
+</section>
 
 <footer>
   <h2 id="name">Kiran Manoj</h2>
-  <div><p>Computer Science, University of Bath</p><p><a href="https://github.com/kiranmanoj05">GitHub</a><a href="https://www.linkedin.com/in/kiranmanoj2005/">LinkedIn</a><a href="https://github.com/kiranmanoj05/virtual-microscopy-image-staining">Microscopy project</a></p>
+  <div><p>Computer Science, University of Bath</p><p><a href="https://github.com/kiranmanoj05">GitHub</a><a href="https://www.linkedin.com/in/kiranmanoj2005/">LinkedIn</a></p>
   <p>Python, scikit-learn, NumPy, Alpaca</p></div>
-  <small>Simulated results, not financial advice. Built with help from Claude Code.</small>
+  <small>This website was built with help from Claude, thanks!</small>
 </footer>
 <div id="tip" hidden></div>
 <script src="data.js"></script>

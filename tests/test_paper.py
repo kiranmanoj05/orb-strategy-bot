@@ -1,6 +1,7 @@
 """A fake Alpaca account. These tests never touch the network."""
 
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -247,3 +248,21 @@ def test_paper_command_needs_keys(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main(["paper", "QQQ"])
     assert "APCA_API_KEY_ID" in capsys.readouterr().err
+
+
+def test_day_preset_decides_whether_to_trade():  # DAY is a Friday
+    for name, trades in (("mwf", True), ("tth", False)):
+        broker = Broker()
+        day, log = start(broker, Plan(replace(SETTINGS, days=name)))
+        assert day.step() is not trades
+        assert bool(broker.sent) is trades
+    assert "Friday isn't one of your trading days" in log[-1]
+
+
+def test_day_preset_never_abandons_an_open_trade():
+    broker = Broker()
+    start(broker)[0].step()
+    assert broker.held
+    day, _ = start(broker, Plan(replace(SETTINGS, days="tth")))
+    finish(broker, day)
+    assert broker.held == 0

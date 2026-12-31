@@ -8,14 +8,15 @@ from dataclasses import replace
 from itertools import accumulate
 from pathlib import Path
 
-from orb.backtest import DayResult, summarise
+from orb.backtest import DayResult, only, summarise
 from orb.challenge import run_challenges
 from orb.charts import monthly
 from orb.compare import BLEND, KEEP, Version, best_version, compare, luck_check, random_picks
 from orb.market import Contract
-from orb.strategy import Settings
+from orb.strategy import DAYS, Settings
 
 SLIPPAGE = (1, 2, 3)  # cents a share on QQQ
+TARGETS = (1.0, 2.0, 3.0, 5.0, 10.0)  # profit target as a multiple of the risk
 EVERY = 6  # days between points on the model curves
 
 
@@ -63,6 +64,16 @@ def build(days, split: int, contract: Contract, base: Settings, **options) -> di
         result = again.versions[Version(best.model, best.keep, settings)]
         costs.append({"cents": ticks, "early": round(sum(r.pnl for r in result[:cut])), "later": round(sum(r.pnl for r in result[cut:]))})
 
+    # Shown for comparison only: the target was fixed before any of these were run.
+    setup = {"range_minutes": best.settings.range_minutes, "stop": best.settings.stop}
+    others = compare(days, contract, replace(base, slippage_ticks=SLIPPAGE[0]),
+                     **{**options, "setups": tuple({**setup, "target_r": t} for t in TARGETS if t != best.settings.target_r)})
+    targets = []
+    for t in TARGETS:
+        source = found if t == best.settings.target_r else others
+        result = source.versions[Version(best.model, best.keep, replace(best.settings, target_r=t))]
+        targets.append({"target": t, "used": source is found, "days": {name: _pair(only(result, name), cut) for name in DAYS}})
+
     return {
         "symbol": contract.root, "risk": base.risk_dollars, "cut": cut, "versions": len(found.versions),
         "best": {"model": best.model, "keep": best.keep, "range": best.settings.range_minutes, "stop": best.settings.stop, "blend": best.model == BLEND},
@@ -70,8 +81,9 @@ def build(days, split: int, contract: Contract, base: Settings, **options) -> di
         "chosen": [round(r.pnl, 2) for r in chosen], "worst": [round(r.worst, 2) for r in chosen],
         "everything": [round(r.pnl, 2) for r in everything],
         "trades": [[i, r.trade.side] for i, r in enumerate(chosen) if r.trade],
+        "days": {name: _pair(only(chosen, name), cut) for name in DAYS},
         "stats": {"chosen": _pair(chosen, cut), "everything": _pair(everything, cut)},
-        "curves": curves, "models": models, "costs": costs,
+        "curves": curves, "models": models, "costs": costs, "targets": targets,
         "luck": round(luck_check(list(early.values())), 4), "random": round(random_picks(chosen[cut:], everything[cut:]), 4),
     }
 

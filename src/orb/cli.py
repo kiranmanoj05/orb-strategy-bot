@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from orb.alpaca import Alpaca, download
-from orb.backtest import backtest, summarise
+from orb.backtest import backtest, only, summarise
 from orb.challenge import run_challenges
 from orb.charts import monthly, render_comparison
 from orb.compare import KEEP, best_version, compare, luck_check, random_picks, train_version
@@ -15,7 +15,7 @@ from orb.market import CONTRACTS
 from orb.paper import PaperDay, Plan, load_plan, logger, run, save_plan
 from orb.report import money, render, verdict
 from orb.site import build, write
-from orb.strategy import Settings
+from orb.strategy import DAY_NAMES, DAYS, Settings
 
 HOLDOUT_SHARE = 0.2
 
@@ -50,6 +50,7 @@ def _parser() -> argparse.ArgumentParser:
     paper.add_argument("symbol", choices=[c.root for c in CONTRACTS.values() if c.is_stock])
     paper.add_argument("--model", type=Path, help="model saved by `orb compare --save`; without it the fixed rule is used")
     paper.add_argument("--risk", type=float, default=Settings().risk_dollars, help="dollars risked per trade (ignored with --model)")
+    paper.add_argument("--days", choices=DAYS, default="all", help="weekdays to trade: every day, Mon/Wed/Fri or Tue/Thu")
     paper.add_argument("--dry-run", action="store_true", help="watch the market but send no orders")
     defaults = Settings()
     for command in (demo, test):
@@ -58,6 +59,7 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--target", type=float, default=defaults.target_r, help="profit target as a multiple of risk")
         command.add_argument("--stop", choices=("midpoint", "opposite"), default=defaults.stop)
         command.add_argument("--direction", choices=("both", "long", "short"), default=defaults.direction)
+        command.add_argument("--days", choices=DAYS, default=defaults.days, help="weekdays to trade: every day, Mon/Wed/Fri or Tue/Thu")
         command.add_argument("--risk", type=float, default=defaults.risk_dollars, help="dollars risked per trade")
         command.add_argument("--fee", type=float, help="dollars per contract or share, per side")
         command.add_argument("--slippage", type=int, default=defaults.slippage_ticks, help="ticks per market order (1 tick is 1 cent on QQQ/SPY)")
@@ -68,7 +70,7 @@ def _parser() -> argparse.ArgumentParser:
 def _run(args) -> None:
     contract = CONTRACTS[args.contract]
     settings = Settings(range_minutes=args.range, target_r=args.target, stop=args.stop, direction=args.direction,
-                        risk_dollars=args.risk, fee_per_side=contract.fee if args.fee is None else args.fee, slippage_ticks=args.slippage)
+                        risk_dollars=args.risk, fee_per_side=contract.fee if args.fee is None else args.fee, slippage_ticks=args.slippage, days=args.days)
     if args.output.suffix != ".svg":
         raise ValueError("--output must end in .svg")
     data: Dataset = synthetic() if args.command == "demo" else load_csv(args.csv, contract)
@@ -90,6 +92,8 @@ def _run(args) -> None:
     if data.synthetic:
         print("  DEMO: prices are invented coin flips, so no strategy can have an edge here.")
     print(f"  {days[0].date} to {days[-1].date}, {len(days)} {part}, {len(data.skipped)} skipped")
+    if args.days != "all":
+        print(f"  Trading only {DAY_NAMES[args.days]}")
     for day, reason in data.skipped[:5]:
         print(f"    skipped {day}: {reason}")
     if len(data.skipped) > 5:
@@ -110,7 +114,7 @@ def _run(args) -> None:
   Verdict: {verdict(stats, stressed)}""")
     if not data.synthetic and not args.final:
         print("  The most recent 20% of days are held back. Use --final once your settings are fixed.")
-    subtitle = f"{contract.root}  |  {days[0].date} to {days[-1].date}  |  {len(days)} {part}"
+    subtitle = f"{contract.root}  |  {days[0].date} to {days[-1].date}  |  {len(days)} {part}" + ("" if args.days == "all" else f"  |  {DAY_NAMES[args.days]}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(render("Opening range breakout bot", subtitle, results, stats, stressed, report, data.synthetic))
     print(f"\n  Results sheet: {args.output}\n")
@@ -149,6 +153,13 @@ def _run_compare(args) -> None:
             t, rate, months = summarise(r), run_challenges(r).pass_rate, monthly(r).values()
             print(f"  {part + ', ' + name:34}{money(t.net):>11}{t.trades:>8}{money(t.expectancy, 2):>10}{money(t.drawdown):>12}"
                   f"{f'{sum(m > 0 for m in months)}/{len(months)}':>11}{'n/a' if rate is None else f'{rate:.0%}':>11}")
+    print(f"\n  {'Best version by trading days':34}{'Net profit':>11}{'Trades':>8}{'Average':>10}{'95% range':>22}{'Worst drop':>12}{'Challenge':>11}")
+    for part, piece in parts:
+        for name in DAYS:
+            r = only(found.versions[best][piece], name)
+            t, rate = summarise(r), run_challenges(r).pass_rate
+            print(f"  {f'{part}, {DAY_NAMES[name]}':34}{money(t.net):>11}{t.trades:>8}{money(t.expectancy, 2):>10}"
+                  f"{f'{money(t.low)} to {money(t.high)}':>22}{money(t.drawdown):>12}{'n/a' if rate is None else f'{rate:.0%}':>11}")
     if args.later:
         late, plain = found.versions[best][cut:], found.plain[s][cut:]
         t, chance = summarise(late), random_picks(late, plain)
@@ -182,12 +193,14 @@ def _run_site(args) -> None:
 def _run_paper(args) -> None:
     contract = CONTRACTS[args.symbol]
     client = Alpaca.from_environment()
-    plan = Plan(Settings(risk_dollars=args.risk, fee_per_side=contract.fee))
+    plan = Plan(Settings(risk_dollars=args.risk, fee_per_side=contract.fee, days=args.days))
     print(f"\n  Paper trading {contract.root} (fake money). Keep this window open and your computer awake.")
     if args.model:
         saved = load_plan(args.model, contract.root)
         plan = saved["plan"]
+        plan = replace(plan, settings=replace(plan.settings, days=args.days))
         print(f"  Model trained to {saved['trained_to']}. Test verdict: {saved['verdict']}")
+    print(f"  Trading days: {DAY_NAMES[args.days]}")
     try:
         run(PaperDay(client, contract, plan, dry_run=args.dry_run, log=logger(Path(f"results/paper-{contract.root}.jsonl"))))
     except KeyboardInterrupt:
