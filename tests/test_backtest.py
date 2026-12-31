@@ -41,7 +41,7 @@ def test_gap_through_stop_fills_at_the_worse_open():
 
 def test_stop_wins_when_one_bar_hits_both():
     trade = simulate_day(make_day(LONG_BREAK | {30: (1012, 1050, 995, 1040)}), MNQ, FREE).trade
-    assert trade.reason == "stop" and trade.ambiguous
+    assert trade.reason == "stop"
 
 
 def test_touching_the_target_is_not_a_fill():

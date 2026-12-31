@@ -1,7 +1,7 @@
 """A fake Alpaca account. These tests never touch the network."""
 
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest

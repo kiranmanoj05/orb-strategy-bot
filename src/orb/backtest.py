@@ -20,7 +20,6 @@ class Trade:
     reason: str
     pnl: float
     worst: float  # lowest open profit/loss while in the trade
-    ambiguous: bool = False  # one bar touched both stop and target
 
 
 @dataclass(frozen=True)
@@ -75,14 +74,12 @@ def simulate_signal(day: Day, signal: Signal, contract: Contract, settings: Sett
     worst = dollars(entry)
     for bar in held:
         adverse, best = (bar.low, bar.high) if side > 0 else (bar.high, bar.low)
-        ambiguous = False
         if bar.minute >= flatten:
             price, reason = bar.open - side * slip, "end of day"
         elif (bar.open - signal.stop) * side <= 0:
             price, reason = bar.open - side * slip, "stop"
         elif (adverse - signal.stop) * side <= 0:
             price, reason = signal.stop - side * slip, "stop"
-            ambiguous = (best - target) * side > 0
         elif (best - target) * side > 0:
             price, reason = target, "target"
             worst = min(worst, dollars(adverse))
@@ -91,7 +88,7 @@ def simulate_signal(day: Day, signal: Signal, contract: Contract, settings: Sett
             continue
         pnl = dollars(price)
         return DayResult(day.date, Trade(side, size, held[0].minute, bar.minute, entry, price, reason,
-                                         pnl, min(worst, pnl), ambiguous), reason)
+                                         pnl, min(worst, pnl)), reason)
     last = held[-1]
     price = last.close - side * slip
     return DayResult(day.date, Trade(side, size, held[0].minute, last.minute, entry, price, "end of data",
