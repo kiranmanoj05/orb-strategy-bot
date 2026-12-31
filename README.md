@@ -1,88 +1,86 @@
 # ORB trading bot
 
-I wanted to know if a simple trading bot could pass a prop firm challenge, or if the ones being
-sold online just get lucky. So I built one and tried to prove it wrong.
+I was learning about prop firms, which give you a funded trading account if you pass a challenge.
+People sell bots that claim to pass them. I wanted to know if that could really work, so I built my
+own and tried to prove it wrong.
 
-It trades the **opening range breakout** (ORB): mark the high and low of the first few minutes
-after the US market opens, then trade in whichever direction the price breaks out.
+![Scrolling through the results page](docs/images/scroll.gif)
 
-**Where it stands: promising, but not proven.** My first machine learning model failed its final
-test. My second is much pickier and did far better, but I still wouldn't put real money on it.
+**The short version:** on past prices it made $62,427 over eight years, risking $250 a trade. I still
+wouldn't put real money on it, and this page explains why.
 
-![Profit for every month, 2019 to 2026](docs/comparison.svg)
+## How it trades
 
-There's also an animated [results page](docs/index.html). Download the repo, open it in a browser and scroll.
+The strategy is called the **opening range breakout** (ORB). The bot trades QQQ, a fund that follows
+the Nasdaq 100.
 
-## How I got here
+1. Mark the high and low of the first five minutes after the US market opens.
+2. Wait for the price to break out of that range before 11:00 New York time.
+3. Ask seven machine learning models how much the trade should make, and average their answers.
+4. If the average expects a profit, buy a break upwards or short a break downwards.
+5. Put the stop in the middle of the range, and hold until just before the close.
 
-**I made the test the main part.** The bot replays each day minute by minute, takes off
-costs, and runs the results through the rules of a $50,000 Topstep challenge.
-
-**Then I tested it on nothing.** I ran it on 40 sets of random prices, where no strategy can have
-an edge. It lost money on average, but still passed about 21% of finished challenges. That changed
-how I see screenshots of passed challenges: one pass proves very little.
-
-**My first model looked great, then failed.** On real prices it made $40,283 over nearly seven years it
-hadn't trained on. I had also kept the most recent two years hidden. On those, it made $1,863.
-
-**So I made it pickier.** It didn't need to trade every breakout, only the good ones. I compared
-seven kinds of model, plus the average of all seven, and let each one sit days out.
+It loses about three trades in four. The winners are around four times bigger than the losers, and
+that's where the profit comes from.
 
 ## The results
 
-These are real QQQ prices, risking $250 a trade, after costs. I chose the winning model using days
-up to October 2024 only.
+![The results dashboard](docs/images/dashboard.png)
 
-| | Jan 2019 to Oct 2024 | Later: Oct 2024 to Dec 2026 |
+I picked the settings using days up to October 2024, then checked them on the days after.
+
+| | Jan 2019 to Oct 2024 | Test: Oct 2024 to Dec 2026 |
 |---|---:|---:|
 | Take every breakout | $37,243 | $4,202 |
-| **Picky model** | $46,415 | **$16,012** |
+| **My bot** | **$46,415** | **$16,012** |
 | Trades | 687 | 279 |
 | Average trade | $67.56 | $57.39 |
 | Worst drop | $5,125 | $3,963 |
-| Months that made money | 46 of 70 | 18 of 27 |
-| Challenge attempts passed | 65% | 47% |
+| Prop firm challenges passed | 65% | 47% |
 
-Choosing the same number of breakouts at random did as well only 0.2% of the time on the later
-days, so the model does seem to be picking better trades.
+These are simulated trades on real prices, after 1 cent a share of slippage on each market order.
 
 ### Why I don't trust it yet
 
-- **It wasn't a clean test.** I had already used those later days to judge my first model.
-- **It could still be luck.** The 95% range for the later average trade is -$0.03 to $114.81.
-- **I tried 128 versions.** If they were all useless, the best would still look this good about 2.5% of the time.
-- **A few trades carry it.** Without its best 20 later trades, it lost money.
-- **Costs matter a lot.** At 2 cents of slippage a share instead of 1, the $46,415 becomes $19,819.
+- **A few trades carry it.** Without its 20 best trades, the test period loses $12,607.
+- **It could still be luck.** The average test trade could really be worth anything from about $0 to $115.
+- **Costs matter a lot.** If slippage doubled, the test profit would drop to $8,978.
+- **The test wasn't completely fresh.** I had already used those days to judge my first version, which made only $1,863 on them.
+- **It hasn't traded live.** The next step is paper trading, with fake money.
 
-I could keep adjusting it until every month looked good, but then I'd only be fitting the past.
-The next real test is new days, through paper trading.
+## The models
 
-## Decisions I made
+![Seven models and their average](docs/images/models.png)
 
-**QQQ instead of futures.** Prop firms trade futures, but good futures data costs money. Alpaca gives
-free one-minute QQQ prices back to 2016, and QQQ follows the same Nasdaq index as the MNQ future.
+The seven are a linear model, boosted trees, a random forest, extra trees, nearest neighbours,
+support vectors and a small neural network, all from scikit-learn. The bot uses their average (green),
+because I didn't want to bet on one model that might have got lucky.
 
-**Hold winners until the close.** Most trades lose. The profit comes from a few big days, and a fixed
-target of twice the risk cuts those short.
+They predict profit instead of win or lose. Most trades lose, so a model built to win often could
+easily earn less.
 
-**Predict profit, not wins.** The picky model wins only about 26% of its trades. A model built to win
-more often could easily earn less.
+Every six months they retrain on all the days so far, then trade the next six months without having
+seen them. One of my tests changes future prices and checks that no earlier trade moves.
 
-**Average the models.** I didn't want to bet on one kind of model, so the bot averages boosted trees,
-two kinds of forest, a small neural network and three simpler models. It only trades when that average
-expects a profit.
+The papers behind these choices are in my [research notes](docs/research.md).
 
-**Assume bad luck.** If one minute touches both the stop and the target, I count it as a loss. Entries
-use the next minute's price, never the one that gave the signal.
+## What I learned
 
-**Never look ahead.** Each model learns from the past, trades the next six months, then learns again.
-A test scrambles future prices and checks that no earlier trade changes.
+**Passing a challenge proves very little.** I ran a simple version of the bot on random prices, where
+nothing can work. It still passed about 21% of the challenges it finished.
 
-**Paper money only.** The code doesn't contain Alpaca's real-money address.
+**A great backtest can mean nothing.** My first version made $40,283 on the earlier days, then almost
+nothing on the test days.
 
-The studies behind these choices are in my [research notes](docs/research.md).
+**Trying more versions makes luck look like skill.** I compared 128. If they were all useless, the best
+one would still look this good about 2.5% of the time.
 
-## Try it
+## See the results page
+
+Download the repo and open `docs/index.html` in a browser. It has the full dashboard, a prop challenge
+you can start on any day, and a technical guide to how everything works.
+
+## Run it
 
 You need Python 3.11 or later. The demo uses made-up prices, so it needs no account.
 
@@ -93,10 +91,10 @@ pip install -e '.[dev]'
 orb demo
 ```
 
-If your Mac syncs its Desktop to iCloud, keep the environment somewhere else, such as `~/.venvs/orb`.
-iCloud can hide files that Python needs, which caught me out.
+<details>
+<summary><b>Use real prices</b></summary>
 
-For real prices, make a free [Alpaca](https://alpaca.markets) account and use its **paper** keys:
+Make a free [Alpaca](https://alpaca.markets) account and use its **paper** keys:
 
 ```bash
 export APCA_API_KEY_ID=your-paper-key
@@ -106,12 +104,18 @@ orb test data/QQQ.csv.gz --contract QQQ
 orb compare data/QQQ.csv.gz --contract QQQ --later --save results/selective.joblib
 ```
 
-`orb test` runs the simple rule: a 15-minute range, a stop at the middle and a target of twice the
-risk. `orb compare` tests the models and draws the chart above.
+`orb test` runs a simple version with no models. `orb compare` tests all the models and saves the best
+one. `orb site data/QQQ.csv.gz` refreshes the numbers on the results page.
 
-`orb site data/QQQ.csv.gz` refreshes the numbers behind the results page.
+If your Mac syncs its Desktop to iCloud, keep the environment somewhere else, such as `~/.venvs/orb`.
+iCloud can hide files that Python needs, which caught me out.
 
-To trade with fake money, start this before 09:30 New York time and keep the computer awake:
+</details>
+
+<details>
+<summary><b>Trade with fake money</b></summary>
+
+Start this before 09:30 New York time and keep the computer awake:
 
 ```bash
 orb paper QQQ --model results/selective.joblib --dry-run   # only watch
@@ -119,32 +123,34 @@ orb paper QQQ --model results/selective.joblib             # place paper trades
 ```
 
 Add `--days mwf` to trade only Monday, Wednesday and Friday, or `--days tth` for Tuesday and Thursday.
-Without it, the bot can trade every day. `orb test` takes the same option.
+`orb test` takes the same option.
 
-Each trade has a stop held by Alpaca. If the bot crashes, run the same command and it carries on
-without entering twice. It closes everything five minutes before the market does.
+Alpaca holds the stop for each trade. If the bot crashes, run the same command and it carries on
+without entering twice. The code doesn't contain Alpaca's real-money address.
 
-## What it can't do
+</details>
 
-- It hasn't placed a paper trade yet, so live behaviour is tested only against a fake broker.
-- It can't trade futures or connect to a prop firm.
-- One-minute prices hide what happened inside each minute.
-- Live prices come from one exchange, while the history covers all of them, so signals can differ slightly.
-- Challenge attempts overlap, so the pass rates are a guide, not a promise.
-- Topstep's rules were checked in December 2026 and [may change](https://help.topstep.com/en/articles/8284197-trading-combine-parameters).
+<details>
+<summary><b>Find your way around the code</b></summary>
 
-This is a research project, not financial advice.
-
-## The code
-
-| File | What it does |
+| File in `src/orb/` | What it does |
 |---|---|
 | `alpaca.py`, `data.py`, `market.py` | Download prices and check them |
 | `strategy.py`, `backtest.py` | The trading rules, and replaying them |
 | `challenge.py` | The prop firm rules |
 | `features.py`, `compare.py` | What the models see, and how they're compared |
 | `paper.py` | Paper trading |
-| `charts.py`, `report.py`, `cli.py` | Charts and commands |
-| `site.py`, `docs/` | The results page, in plain JavaScript |
+| `charts.py`, `report.py`, `site.py`, `cli.py` | Charts, the page's numbers and commands |
 
-I built this with help from [Claude Code](https://claude.com/claude-code).
+The results page is in `docs/`, in plain JavaScript. Run the 74 tests with `pytest`.
+
+</details>
+
+## Limits
+
+- It trades QQQ, but prop firms trade futures. Good futures data costs money, and QQQ follows the same index.
+- One-minute prices hide what happened inside each minute, so I assume the worse outcome.
+- Challenge attempts overlap, so the pass rates are a guide.
+- Topstep's rules were checked in December 2026 and [may change](https://help.topstep.com/en/articles/8284197-trading-combine-parameters).
+
+This is a research project, not financial advice. Built with help from [Claude Code](https://claude.com/claude-code).
