@@ -63,6 +63,19 @@ class Alpaca:
                     raise
                 self._sleep(wait)
 
+    def account(self, method: str, path: str, data: dict | None = None, *, missing: bool = False):
+        """Call the paper account. Anything that changes it is sent once, never repeated."""
+        url = PAPER_URL + path
+        try:
+            if method == "GET":
+                return self._read(url + ("?" + urlencode(data) if data else ""))
+            reply = self._send(method, url, self._headers, json.dumps(data).encode() if data else None)
+            return json.loads(reply) if reply else None
+        except AlpacaError as error:
+            if missing and error.status in (404, 422 if method == "DELETE" else 404):
+                return None
+            raise
+
     def minutes(self, symbol: str, start: datetime, end: datetime, feed: str):
         """Yield raw one-minute bars, oldest first."""
         query = {"timeframe": "1Min", "start": start.isoformat(), "end": end.isoformat(), "feed": feed,

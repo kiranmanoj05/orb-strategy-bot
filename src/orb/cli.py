@@ -1,4 +1,4 @@
-"""Command line: `orb demo`, `orb fetch QQQ`, `orb test FILE` or `orb ml FILE`."""
+"""Command line: `orb demo`, `orb fetch QQQ`, `orb test FILE`, `orb ml FILE`, `orb paper QQQ`."""
 
 import argparse
 from dataclasses import replace
@@ -10,7 +10,8 @@ from orb.backtest import backtest, summarise
 from orb.challenge import run_challenges
 from orb.data import Dataset, load_csv, synthetic
 from orb.market import CONTRACTS
-from orb.model import daily_edge, describe, walk_forward
+from orb.model import build_tables, choose, daily_edge, describe, train, walk_forward
+from orb.paper import PaperDay, Plan, load_plan, logger, run, save_plan
 from orb.report import money, render, verdict
 from orb.strategy import Settings
 
@@ -38,6 +39,12 @@ def _parser() -> argparse.ArgumentParser:
     ml.add_argument("--contract", choices=CONTRACTS, default="MNQ")
     ml.add_argument("--risk", type=float, default=Settings().risk_dollars, help="dollars risked per trade")
     ml.add_argument("--output", type=Path, default=Path("results/ml-results.svg"))
+    ml.add_argument("--save", type=Path, help="also train on every day used and save the model for `orb paper`")
+    paper = commands.add_parser("paper", help="trade today on your Alpaca paper account (fake money)")
+    paper.add_argument("symbol", choices=[c.root for c in CONTRACTS.values() if c.is_stock])
+    paper.add_argument("--model", type=Path, help="model saved by `orb ml --save`; without it the fixed rule is used")
+    paper.add_argument("--risk", type=float, default=Settings().risk_dollars, help="dollars risked per trade (ignored with --model)")
+    paper.add_argument("--dry-run", action="store_true", help="watch the market but send no orders")
     defaults = Settings()
     for command in (demo, test):
         command.add_argument("--contract", choices=CONTRACTS, default="MNQ")
@@ -115,7 +122,8 @@ def _run_ml(args) -> None:
     # Held-back days are not even loaded into the model until --final.
     days = data.days if args.final else data.days[:split]
     print(f"\n  Training on {contract.root}: {data.label}. This can take a few minutes on ten years of data.", flush=True)
-    walk = walk_forward(days, contract, base)
+    tables = build_tables(days, contract, base)
+    walk = walk_forward(days, contract, base, tables=tables)
     if args.final:
         walk = walk.after(split)
     rows = (("Fixed rule", walk.fixed), ("Tuned, no model", walk.tuned), ("Model", walk.model))
@@ -146,11 +154,32 @@ def _run_ml(args) -> None:
     print(f"\n  Verdict: {answer}")
     if data.synthetic:
         print("  These prices are invented. This only checks that the software works.")
+    if args.save:
+        final = choose(days, tables, len(days))[1]
+        save_plan(args.save, Plan(final.settings, train(final.model_name, tables[final.settings])),
+                  contract.root, days[-1].date, answer)
+        print(f"  Saved model: {args.save}")
     subtitle = f"{contract.root}  |  {walk.model[0].date} to {walk.model[-1].date}  |  {len(walk.model)} unseen days"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(render("ORB bot with trained model", subtitle, walk.model, stats, None,
                                   run_challenges(walk.model), data.synthetic, answer))
     print(f"\n  Results sheet: {args.output}\n")
+
+
+def _run_paper(args) -> None:
+    contract = CONTRACTS[args.symbol]
+    client = Alpaca.from_environment()
+    plan = Plan(Settings(risk_dollars=args.risk, fee_per_side=contract.fee))
+    print(f"\n  Paper trading {contract.root} (fake money). Keep this window open and your computer awake.")
+    if args.model:
+        saved = load_plan(args.model, contract.root)
+        plan = saved["plan"]
+        print(f"  Model trained to {saved['trained_to']}. Test verdict: {saved['verdict']}")
+    try:
+        run(PaperDay(client, contract, plan, dry_run=args.dry_run, log=logger(Path(f"results/paper-{contract.root}.jsonl"))))
+    except KeyboardInterrupt:
+        print("\n  Stopped. If a trade is open it will NOT be closed at the end of the day."
+              "\n  Run the same command again to carry on, or close it in Alpaca.\n")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -164,6 +193,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Next: orb test {output} --contract {args.symbol}\n")
         elif args.command == "ml":
             _run_ml(args)
+        elif args.command == "paper":
+            _run_paper(args)
         else:
             _run(args)
     except (ValueError, OSError) as error:
