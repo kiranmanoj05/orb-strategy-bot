@@ -101,3 +101,14 @@ def test_drawdown_and_streak():
     results = backtest(days, MNQ, FREE)
     stats = summarise(results)
     assert stats.losing_streak == 2 and stats.drawdown == -2 * results[1].pnl
+
+
+def test_day_presets_split_the_week_without_changing_any_trade():
+    days, settings = synthetic(120).days, Settings()
+    everyday = backtest(days, CONTRACTS["MNQ"], settings)
+    mwf, tth = (backtest(days, CONTRACTS["MNQ"], replace(settings, days=name)) for name in ("mwf", "tth"))
+    assert {r.date.weekday() for r in mwf if r.trade} == {0, 2, 4}
+    assert {r.date.weekday() for r in tth if r.trade} == {1, 3}
+    assert [a.trade or b.trade for a, b in zip(mwf, tth)] == [r.trade for r in everyday]
+    with pytest.raises(ValueError):
+        Settings(days="weekend")

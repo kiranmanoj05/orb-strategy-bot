@@ -6,7 +6,7 @@ from math import sqrt
 from statistics import mean, stdev
 
 from orb.market import Contract, Day
-from orb.strategy import Settings, Signal, find_signal, position_size
+from orb.strategy import DAYS, Settings, Signal, find_signal, position_size
 
 
 @dataclass(frozen=True)
@@ -95,8 +95,13 @@ def simulate_signal(day: Day, signal: Signal, contract: Contract, settings: Sett
                                      dollars(price), min(worst, dollars(price))), "end of data")
 
 
+def only(results: list[DayResult], days: str) -> list[DayResult]:
+    """The same results with every trade outside the chosen weekdays left out."""
+    return [r if r.date.weekday() in DAYS[days] else DayResult(r.date, None, "not a trading day") for r in results]
+
+
 def backtest(days, contract: Contract, settings: Settings) -> list[DayResult]:
-    return [simulate_day(day, contract, settings) for day in days]
+    return only([simulate_day(day, contract, settings) for day in days], settings.days)
 
 
 @dataclass(frozen=True)
