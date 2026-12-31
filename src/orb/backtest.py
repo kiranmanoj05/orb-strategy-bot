@@ -6,7 +6,7 @@ from math import sqrt
 from statistics import mean, stdev
 
 from orb.market import Contract, Day
-from orb.strategy import Settings, find_signal, position_size
+from orb.strategy import Settings, Signal, find_signal, position_size
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,13 @@ class DayResult:
 
 
 def simulate_day(day: Day, contract: Contract, settings: Settings) -> DayResult:
+    signal = find_signal(day, settings)
+    if signal is None:
+        return DayResult(day.date, None, "no breakout")
+    return simulate_signal(day, signal, contract, settings)
+
+
+def simulate_signal(day: Day, signal: Signal, contract: Contract, settings: Settings) -> DayResult:
     """Fill rules lean pessimistic:
 
     - enter at the next bar's open, never the signal price
@@ -46,9 +53,6 @@ def simulate_day(day: Day, contract: Contract, settings: Settings) -> DayResult:
     - price must trade THROUGH the target, not just touch it
     - if one bar could have hit both stop and target, the stop wins
     """
-    signal = find_signal(day, settings)
-    if signal is None:
-        return DayResult(day.date, None, "no breakout")
     flatten = day.minutes - settings.flatten_before_close
     held = [b for b in day.bars if b.minute > signal.minute]
     if not held or held[0].minute != signal.minute + 1 or held[0].minute >= flatten:

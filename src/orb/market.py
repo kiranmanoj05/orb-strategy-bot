@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -52,6 +52,15 @@ class Day:
     symbol: str
     bars: tuple[Bar, ...]
     minutes: int  # 390, or fewer on early-close days
+
+    # Worked out once per day because the model asks for them thousands of times.
+    @cached_property
+    def spread(self) -> int:
+        return max(b.high for b in self.bars) - min(b.low for b in self.bars)
+
+    @cached_property
+    def opening_volume(self) -> dict[int, int]:
+        return {m: sum(b.volume for b in self.bars if b.minute < m) for m in (5, 15, 30)}
 
 
 @lru_cache(maxsize=1)

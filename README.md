@@ -47,6 +47,22 @@ Real futures data works too: pass a Databento `ohlcv-1m` CSV that includes the `
 
 `orb test --help` lists the settings: range length, target, stop, direction, risk and costs.
 
+## The machine learning model
+
+The model looks at each breakout and decides **whether to take it, and on which side**. It uses 12
+facts known at that moment, such as opening volume, range size, the overnight gap and the trend.
+It also picks the range length, target and stop from what worked in the past.
+
+```bash
+orb ml --demo edge                                # invented prices with a pattern to find
+orb ml --demo random                              # invented prices with nothing to find
+orb ml data/QQQ.csv.gz --contract QQQ             # real prices
+```
+
+It compares boosted trees with a linear model, and is only ever scored on days it hasn't seen.
+With a planted pattern it beats the simple rules. On random prices it says *"The model has no
+proven edge. Don't trade it."* See the [research notes](docs/research.md) for why it's built this way.
+
 ## Why the results can be trusted
 
 - **No peeking ahead.** Entries use the next bar's open. A test cuts off the future and checks the signal stays the same.
@@ -83,5 +99,6 @@ target. Firms change their rules, so check [Topstep's page](https://help.topstep
 | `data.py`, `alpaca.py` | Downloads, loads and checks data |
 | `strategy.py` | Entry rules and position size |
 | `backtest.py` | Simulates trades and measures results |
+| `features.py`, `model.py` | What the model sees, how it learns and how it is tested |
 | `challenge.py` | Applies the prop firm rules |
 | `report.py`, `cli.py` | Results sheet and commands |

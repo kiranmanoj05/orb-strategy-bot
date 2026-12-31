@@ -7,7 +7,7 @@ name = "orb-trading-system"
 version = "1.0.0"
 description = "Opening range breakout futures bot, tested against prop firm challenge rules"
 requires-python = ">=3.11"
-dependencies = ["exchange-calendars==4.13.2"]
+dependencies = ["exchange-calendars==4.13.2", "scikit-learn>=1.6,<2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]
