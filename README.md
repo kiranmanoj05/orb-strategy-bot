@@ -1,4 +1,4 @@
-# ORB trading bot
+# ORB Strategy Bot
 
 I was learning about prop firms, which give you a funded trading account if you pass a challenge.
 People sell bots that claim to pass them. I wanted to know if that could really work, so I built my
