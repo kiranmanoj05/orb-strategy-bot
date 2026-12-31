@@ -1,9 +1,11 @@
-"""Command line: `orb demo` or `orb test your-data.csv`."""
+"""Command line: `orb demo`, `orb fetch QQQ` or `orb test data/QQQ.csv.gz`."""
 
 import argparse
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
+from orb.alpaca import Alpaca, download
 from orb.backtest import backtest, summarise
 from orb.challenge import run_challenges
 from orb.data import Dataset, load_csv, synthetic
@@ -19,8 +21,13 @@ def _parser() -> argparse.ArgumentParser:
         prog="orb", description="Test an opening range breakout bot against prop firm challenge rules.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="run on invented random prices, no data needed")
-    test = commands.add_parser("test", help="run on real one-minute futures data")
-    test.add_argument("csv", type=Path, help="Databento ohlcv-1m CSV, plain or .gz")
+    fetch = commands.add_parser("fetch", help="download real one-minute prices from Alpaca")
+    fetch.add_argument("symbol", choices=[c.root for c in CONTRACTS.values() if c.is_stock])
+    fetch.add_argument("--start", type=date.fromisoformat, default=date(2016, 1, 4))
+    fetch.add_argument("--end", type=date.fromisoformat, help="last day to include (default: yesterday)")
+    fetch.add_argument("--output", type=Path, help="default: data/SYMBOL.csv.gz")
+    test = commands.add_parser("test", help="run on real one-minute data")
+    test.add_argument("csv", type=Path, help="CSV from `orb fetch`, or Databento ohlcv-1m")
     test.add_argument("--final", action="store_true",
                       help="score the held-back recent months; do this once, when your settings are fixed")
     defaults = Settings()
@@ -31,18 +38,18 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--stop", choices=("midpoint", "opposite"), default=defaults.stop)
         command.add_argument("--direction", choices=("both", "long", "short"), default=defaults.direction)
         command.add_argument("--risk", type=float, default=defaults.risk_dollars, help="dollars risked per trade")
-        command.add_argument("--fee", type=float, default=defaults.fee_per_side, help="dollars per contract per side")
-        command.add_argument("--slippage", type=int, default=defaults.slippage_ticks, help="ticks per market order")
+        command.add_argument("--fee", type=float, help="dollars per contract or share, per side")
+        command.add_argument("--slippage", type=int, default=defaults.slippage_ticks, help="ticks per market order (1 tick is 1 cent on QQQ/SPY)")
         command.add_argument("--output", type=Path, default=Path("results/results.svg"))
     return parser
 
 
 def _run(args) -> None:
+    contract = CONTRACTS[args.contract]
     settings = Settings(range_minutes=args.range, target_r=args.target, stop=args.stop, direction=args.direction,
-                        risk_dollars=args.risk, fee_per_side=args.fee, slippage_ticks=args.slippage)
+                        risk_dollars=args.risk, fee_per_side=contract.fee if args.fee is None else args.fee, slippage_ticks=args.slippage)
     if args.output.suffix != ".svg":
         raise ValueError("--output must end in .svg")
-    contract = CONTRACTS[args.contract]
     data: Dataset = synthetic() if args.command == "demo" else load_csv(args.csv, contract)
     days, part = data.days, "trading days"
     if not data.synthetic:
@@ -92,7 +99,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     try:
-        _run(args)
+        if args.command == "fetch":
+            output = args.output or Path("data") / f"{args.symbol}.csv.gz"
+            count = download(Alpaca.from_environment(), args.symbol, args.start, args.end, output)
+            print(f"\n  Saved {count:,} minutes to {output}")
+            print(f"  Next: orb test {output} --contract {args.symbol}\n")
+        else:
+            _run(args)
     except (ValueError, OSError) as error:
         parser.exit(2, f"orb: {error}\n")
     return 0

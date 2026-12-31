@@ -17,6 +17,12 @@ class Contract:
     tick_size: float
     tick_value: float  # dollars per tick, per contract
     max_contracts: int  # Topstep $50K limit
+    fee: float = 0.75  # assumed dollars per contract per side
+    max_notional: float | None = None  # shares only: never borrow to trade
+
+    @property
+    def is_stock(self) -> bool:
+        return self.max_notional is not None
 
 
 CONTRACTS = {c.root: c for c in (
@@ -24,6 +30,9 @@ CONTRACTS = {c.root: c for c in (
     Contract("NQ", 0.25, 5.00, 5),
     Contract("MES", 0.25, 1.25, 50),
     Contract("ES", 0.25, 12.50, 5),
+    # Funds that track the same indexes and can be paper traded on Alpaca.
+    Contract("QQQ", 0.01, 0.01, 100_000, fee=0.0, max_notional=100_000),
+    Contract("SPY", 0.01, 0.01, 100_000, fee=0.0, max_notional=100_000),
 )}
 
 

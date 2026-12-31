@@ -57,4 +57,7 @@ def position_size(entry: int, stop: int, contract: Contract, settings: Settings)
     """Whole contracts whose loss at the stop, after costs, fits the risk budget."""
     ticks = abs(entry - stop) + 2 * settings.slippage_ticks
     loss = ticks * contract.tick_value + 2 * settings.fee_per_side
-    return min(int(settings.risk_dollars // loss), contract.max_contracts)
+    size = min(int(settings.risk_dollars // loss), contract.max_contracts)
+    if contract.max_notional is not None:
+        size = min(size, int(contract.max_notional // (entry * contract.tick_size)))
+    return size
