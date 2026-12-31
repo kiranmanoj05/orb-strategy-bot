@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" role="img" aria-label="The seven models and their average" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="1000" height="440" fill="#ffffff"/>
+<text x="40.0" y="50.0" font-size="24" fill="#1c1c1c" font-weight="700" text-anchor="start">The seven models and their average</text>
+<text x="40.0" y="76.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">Profit from January 2019 to December 2026, using the same trading rules</text>
+<text x="204.0" y="127.0" font-size="15" fill="#1c1c1c" font-weight="400" text-anchor="end">Linear</text>
+<rect x="220.0" y="112.0" width="620.0" height="20.0" rx="3" fill="#bdbdbd"/>
+<text x="850.0" y="127.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">$65,468</text>
+<text x="204.0" y="165.0" font-size="15" fill="#1c1c1c" font-weight="400" text-anchor="end">Nearest neighbours</text>
+<rect x="220.0" y="150.0" width="618.9" height="20.0" rx="3" fill="#bdbdbd"/>
+<text x="848.9" y="165.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">$65,347</text>
+<text x="204.0" y="203.0" font-size="15" fill="#1c1c1c" font-weight="700" text-anchor="end">Average (used)</text>
+<rect x="220.0" y="188.0" width="591.2" height="20.0" rx="3" fill="#0b7d45"/>
+<text x="821.2" y="203.0" font-size="15" fill="#1c1c1c" font-weight="700" text-anchor="start">$62,427</text>
+<text x="204.0" y="241.0" font-size="15" fill="#1c1c1c" font-weight="400" text-anchor="end">Neural network</text>
+<rect x="220.0" y="226.0" width="546.6" height="20.0" rx="3" fill="#bdbdbd"/>
+<text x="776.6" y="241.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">$57,717</text>
+<text x="204.0" y="279.0" font-size="15" fill="#1c1c1c" font-weight="400" text-anchor="end">Boosted trees</text>
+<rect x="220.0" y="264.0" width="470.5" height="20.0" rx="3" fill="#bdbdbd"/>
+<text x="700.5" y="279.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">$49,680</text>
+<text x="204.0" y="317.0" font-size="15" fill="#1c1c1c" font-weight="400" text-anchor="end">Extra trees</text>
+<rect x="220.0" y="302.0" width="450.2" height="20.0" rx="3" fill="#bdbdbd"/>
+<text x="680.2" y="317.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">$47,537</text>
+<text x="204.0" y="355.0" font-size="15" fill="#1c1c1c" font-weight="400" text-anchor="end">Random forest</text>
+<rect x="220.0" y="340.0" width="431.4" height="20.0" rx="3" fill="#bdbdbd"/>
+<text x="661.4" y="355.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">$45,550</text>
+<text x="204.0" y="393.0" font-size="15" fill="#1c1c1c" font-weight="400" text-anchor="end">Support vectors</text>
+<rect x="220.0" y="378.0" width="0.0" height="20.0" rx="3" fill="#bdbdbd"/>
+<text x="230.0" y="393.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">No trades</text>
+<path d="M220.0 102.0L220.0 408.0" stroke="#8a8a8a" stroke-width="1"/>
+</svg>

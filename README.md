@@ -4,12 +4,14 @@ I was learning about prop firms, which give you a funded trading account if you 
 People sell bots that claim to pass them. I wanted to know if that could really work, so I built my
 own and tried to prove it wrong.
 
-![Scrolling through the results page](docs/images/scroll.gif)
-
 **The short version:** on past prices it made $62,427 over eight years, risking $250 a trade. I still
 wouldn't put real money on it, and this page explains why.
 
+![Profit over time, my bot against taking every breakout](docs/images/profit.svg)
+
 ## How it trades
+
+![How one trade works](docs/images/trade.svg)
 
 The strategy is called the **opening range breakout** (ORB). The bot trades QQQ, a fund that follows
 the Nasdaq 100.
@@ -24,8 +26,6 @@ It loses about three trades in four. The winners are around four times bigger th
 that's where the profit comes from.
 
 ## The results
-
-![The results dashboard](docs/images/dashboard.png)
 
 I picked the settings using days up to October 2024, then checked them on the days after.
 
@@ -50,19 +50,21 @@ These are simulated trades on real prices, after 1 cent a share of slippage on e
 
 ## The models
 
-![Seven models and their average](docs/images/models.png)
+![Profit from each of the seven models and their average](docs/images/models.svg)
 
 The seven are a linear model, boosted trees, a random forest, extra trees, nearest neighbours,
-support vectors and a small neural network, all from scikit-learn. The bot uses their average (green),
-because I didn't want to bet on one model that might have got lucky.
+support vectors and a small neural network, all from scikit-learn. The bot uses their average.
+Two models made slightly more on their own, but I didn't want to bet on one that might have got lucky.
 
 They predict profit instead of win or lose. Most trades lose, so a model built to win often could
-easily earn less.
+easily earn less. The papers behind these choices are in my [research notes](docs/research.md).
 
-Every six months they retrain on all the days so far, then trade the next six months without having
+## How I tested it
+
+![Every retrain, with the days it learned from and the days it traded](docs/images/testing.svg)
+
+Every six months the models retrain on all the days so far, then trade the next six months without having
 seen them. One of my tests changes future prices and checks that no earlier trade moves.
-
-The papers behind these choices are in my [research notes](docs/research.md).
 
 ## What I learned
 
@@ -142,7 +144,8 @@ without entering twice. The code doesn't contain Alpaca's real-money address.
 | `paper.py` | Paper trading |
 | `charts.py`, `report.py`, `site.py`, `cli.py` | Charts, the page's numbers and commands |
 
-The results page is in `docs/`, in plain JavaScript. Run the 74 tests with `pytest`.
+The results page is in `docs/`, in plain JavaScript. `docs/figures.py` draws
+the figures on this page. Run the 74 tests with `pytest`.
 
 </details>
 

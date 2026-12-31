@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 445" role="img" aria-label="How one trade works" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="1000" height="445" fill="#ffffff"/>
+<text x="40.0" y="50.0" font-size="24" fill="#1c1c1c" font-weight="700" text-anchor="start">How one trade works</text>
+<text x="40.0" y="76.0" font-size="15" fill="#626262" font-weight="400" text-anchor="start">An example of a long trade. A short is the same, upside down.</text>
+<rect x="54.0" y="334.0" width="144.0" height="54.0" rx="0" fill="#e9e9e9"/>
+<path d="M54.0 334.0L815.0 334.0" stroke="#bdbdbd" stroke-width="1"/>
+<path d="M54.0 388.0L815.0 388.0" stroke="#bdbdbd" stroke-width="1"/>
+<path d="M70.0 349.0L70.0 376.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="63.0" y="358.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M99.0 349.0L99.0 388.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="92.0" y="358.0" width="14.0" height="15.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M128.0 334.0L128.0 382.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="121.0" y="349.0" width="14.0" height="24.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M157.0 340.0L157.0 376.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="150.0" y="349.0" width="14.0" height="18.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M186.0 346.0L186.0 376.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="179.0" y="355.0" width="14.0" height="12.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M215.0 346.0L215.0 373.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="208.0" y="355.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M244.0 337.0L244.0 373.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="237.0" y="346.0" width="14.0" height="18.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M273.0 337.0L273.0 370.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="266.0" y="346.0" width="14.0" height="15.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M302.0 343.0L302.0 370.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="295.0" y="352.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M331.0 307.0L331.0 361.0" stroke="#0b7d45" stroke-width="1.5"/>
+<rect x="324.0" y="316.0" width="14.0" height="36.0" rx="1.5" fill="#0b7d45"/>
+<path d="M360.0 295.0L360.0 325.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="353.0" y="304.0" width="14.0" height="12.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M389.0 295.0L389.0 322.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="382.0" y="304.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M418.0 283.0L418.0 322.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="411.0" y="292.0" width="14.0" height="21.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M447.0 268.0L447.0 301.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="440.0" y="277.0" width="14.0" height="15.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M476.0 268.0L476.0 295.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="469.0" y="277.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M505.0 253.0L505.0 295.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="498.0" y="262.0" width="14.0" height="24.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M534.0 235.0L534.0 271.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="527.0" y="244.0" width="14.0" height="18.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M563.0 235.0L563.0 262.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="556.0" y="244.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M592.0 220.0L592.0 262.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="585.0" y="229.0" width="14.0" height="24.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M621.0 202.0L621.0 238.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="614.0" y="211.0" width="14.0" height="18.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M650.0 202.0L650.0 229.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="643.0" y="211.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M679.0 184.0L679.0 229.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="672.0" y="193.0" width="14.0" height="27.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M708.0 166.0L708.0 202.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="701.0" y="175.0" width="14.0" height="18.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M737.0 166.0L737.0 193.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="730.0" y="175.0" width="14.0" height="9.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M766.0 151.0L766.0 193.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="759.0" y="160.0" width="14.0" height="24.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M795.0 130.0L795.0 169.0" stroke="#1c1c1c" stroke-width="1.5"/>
+<rect x="788.0" y="139.0" width="14.0" height="21.0" rx="1.5" fill="#1c1c1c"/>
+<path d="M331.0 361.0L815.0 361.0" stroke="#c4281a" stroke-width="2"/>
+<path d="M795.0 115.0L795.0 388.0" stroke="#626262" stroke-width="1"/>
+<text x="54.0" y="412.0" font-size="14" fill="#1c1c1c" font-weight="600" text-anchor="start">1. First five minutes set the range</text>
+<text x="339.0" y="262.0" font-size="14" fill="#1c1c1c" font-weight="600" text-anchor="end">2. Price closes outside it</text>
+<text x="339.0" y="281.0" font-size="14" fill="#626262" font-weight="400" text-anchor="end">The models decide whether to trade</text>
+<text x="823.0" y="366.0" font-size="14" fill="#1c1c1c" font-weight="600" text-anchor="start">3. Stop in the middle</text>
+<text x="823.0" y="385.0" font-size="14" fill="#626262" font-weight="400" text-anchor="start">At most $250 at risk</text>
+<text x="823.0" y="144.0" font-size="14" fill="#1c1c1c" font-weight="600" text-anchor="start">4. Sell before the close</text>
+<text x="823.0" y="163.0" font-size="14" fill="#626262" font-weight="400" text-anchor="start">Or at 10 times the risk</text>
+</svg>
