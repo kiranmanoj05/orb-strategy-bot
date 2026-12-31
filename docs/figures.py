@@ -11,8 +11,6 @@ INK, MUTED, GRID, GREY, GREEN, RED, BAND = "#1c1c1c", "#626262", "#e6e6e6", "#a3
 DATA = json.loads((HERE / "data.js").read_text().removeprefix("window.ORB = ").rstrip().removesuffix(";"))
 DATES = [date.fromisoformat(d) for d in DATA["dates"]]
 CUT = DATA["cut"]
-# The days the models were retrained: every 126 trading days.
-RETRAINED = [DATES[i] for i in range(2, len(DATES), 126)]
 
 
 def money(value):
@@ -99,32 +97,6 @@ def profit():
     f.save()
 
 
-def testing():
-    f = Figure("testing", "Learn, then trade", "Each row is one retrain. The models only ever learn from days before the ones they trade.", 520)
-    x0, x1, top, row = 40, 960, 134, 20
-    start, finish = date(2016, 1, 4), DATES[-1]
-    x = lambda d: x0 + (x1 - x0) * (d - start).days / (finish - start).days
-    f.box(40, 98, 12, 12, "#cfcfcf", 2)
-    f.text(60, 109, "Learn from", 14)
-    f.box(160, 98, 12, 12, INK, 2)
-    f.text(180, 109, "Trade, used to pick the settings", 14)
-    f.box(410, 98, 12, 12, GREEN, 2)
-    f.text(430, 109, "Trade, test period", 14)
-    bottom = top + row * len(RETRAINED)
-    for year in range(2016, 2027):
-        at = x(max(start, date(year, 1, 1)))
-        f.line(at, top - 6, at, bottom + 6)
-        f.text(at, bottom + 26, year, 13, MUTED)
-    for i, (begin, stop) in enumerate(zip(RETRAINED, [*RETRAINED[1:], finish])):
-        y = top + i * row
-        f.box(x0, y, x(begin) - x0 - 2, row - 7, "#cfcfcf", 2)
-        split = min(max(DATES[CUT], begin), stop)
-        for a, b, colour in ((begin, split, INK), (split, stop, GREEN)):
-            if b > a:
-                f.box(x(a), y, x(b) - x(a), row - 7, colour, 2)
-    f.save()
-
-
 def models():
     f = Figure("models", "The seven models and their average", "Profit from January 2019 to December 2026, using the same trading rules", 440)
     totals = sorted(((v[-1], k) for k, v in DATA["curves"].items()), reverse=True)
@@ -140,5 +112,5 @@ def models():
 
 if __name__ == "__main__":
     (HERE / "images").mkdir(exist_ok=True)
-    for draw in (trade, profit, testing, models):
+    for draw in (trade, profit, models):
         draw()

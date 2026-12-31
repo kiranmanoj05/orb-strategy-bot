@@ -61,8 +61,6 @@ easily earn less. The papers behind these choices are in my [research notes](doc
 
 ## How I tested it
 
-![Every retrain, with the days it learned from and the days it traded](docs/images/testing.svg)
-
 Every six months the models retrain on all the days so far, then trade the next six months without having
 seen them. One of my tests changes future prices and checks that no earlier trade moves.
 
@@ -78,6 +76,8 @@ nothing on the test days.
 one would still look this good about 2.5% of the time.
 
 ## See the results page
+
+![Scrolling through the results page](docs/images/scroll.gif)
 
 Download the repo and open `docs/index.html` in a browser. It has the full dashboard, a prop challenge
 you can start on any day, and a technical guide to how everything works.
