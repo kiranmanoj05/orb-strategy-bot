@@ -55,3 +55,29 @@ strategy, and it failed on unseen data in nearly every year. Expect the same unt
 3. It must beat the same rules without a model, not just make money.
 4. The most recent 20% of days stay untouched until `--final`.
 5. Tests check that changing the future never changes an earlier decision.
+
+## Second round: being selective
+
+After the first model failed its final test, I looked for better models and for ways to sit out weak days.
+
+| Source | What it suggests | What I did |
+|---|---|---|
+| [Krauss et al.](https://www.iwf.rw.fau.de/files/2016/03/03-2016.pdf) | Compares forests, boosted trees, neural networks and their average on S&P 500 stocks, trading only the strongest predictions | Tested all of these, their average, and four levels of pickiness |
+| [Gu, Kelly & Xiu](https://nber.org/papers/w25398) | Trees and neural networks did best at predicting returns | Included both |
+| [Bansal & Gangwani](https://arxiv.org/pdf/2512.00888v2) | Tree ensembles matched newer table "foundation models" on four datasets | Left foundation models out: large downloads, little expected gain |
+| [Selective stock rankers](https://arxiv.org/pdf/2603.13252) | Model uncertainty doesn't reliably warn when the whole market changes | Don't treat confidence as protection |
+| [Bailey & Lopez de Prado](https://papers.ssrn.com/abstract=2460551) | Trying many versions inflates the best result | Count every version and run White's Reality Check |
+
+I read these as search summaries, not in full.
+
+**Rules set before the first run:** seven models and their average, four levels of pickiness, a 5 or
+15 minute range, either stop, and winners held to the close. After the first run on development days
+I made one change: the auto picker, which re-chooses a version every six months, needs at least 30
+past trades before it can judge one.
+
+**A quirk worth knowing:** the support vector model predicts the typical trade, which loses, so it
+almost never trades. In the average it acts as a pessimist and raises the bar for the others. That
+is a large part of why the average is selective.
+
+**The next honest test is new days.** Both periods have now been looked at. More tuning on them would
+only fit the past better.
